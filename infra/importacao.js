@@ -76,22 +76,45 @@ export function decodificar(buffer, codificacao = "auto") {
   return { texto: texto.replace(/^\uFEFF/, ""), codificacaoUsada: usada };
 }
 
-// Escolhe o separador que aparece o mesmo número de vezes na maioria das
-// primeiras linhas.
+// conta o caractere só fora das aspas (valores como "1.234,56" não contam)
+function contarForaDasAspas(linha, caractere) {
+  let total = 0;
+  let dentro = false;
+  for (const c of linha) {
+    if (c === '"') dentro = !dentro;
+    else if (!dentro && c === caractere) total++;
+  }
+  return total;
+}
+
+// Escolhe o separador que aparece a mesma quantidade de vezes no maior número
+// de linhas. Linhas de título ou de rodapé, com contagem diferente, não pesam.
 export function detectarSeparador(texto) {
   const linhas = texto
-    .split(/\r?\n/)
+    .split(/\r\n|\r|\n/)
     .filter((l) => l.trim() !== "")
-    .slice(0, 10);
+    .slice(0, 40);
   let melhor = "virgula";
   let melhorPontos = 0;
 
   for (const [nome, caractere] of Object.entries(SEPARADORES)) {
-    const contagens = linhas.map((l) => l.split(caractere).length - 1);
-    const primeira = contagens[0];
-    if (!primeira) continue;
-    const consistentes = contagens.filter((n) => n === primeira).length;
-    const pontos = consistentes * 1000 + primeira;
+    const contagens = linhas
+      .map((l) => contarForaDasAspas(l, caractere))
+      .filter((n) => n > 0);
+    if (contagens.length === 0) continue;
+
+    const frequencias = new Map();
+    for (const n of contagens)
+      frequencias.set(n, (frequencias.get(n) || 0) + 1);
+    let moda = 0;
+    let vezes = 0;
+    for (const [n, f] of frequencias) {
+      if (f > vezes || (f === vezes && n > moda)) {
+        moda = n;
+        vezes = f;
+      }
+    }
+    const pontos = vezes * 1000 + moda;
     if (pontos > melhorPontos) {
       melhor = nome;
       melhorPontos = pontos;
@@ -102,6 +125,7 @@ export function detectarSeparador(texto) {
 
 // Divide o texto em linhas e colunas, respeitando aspas (inclusive aspas
 // duplas escapadas e quebras de linha dentro de um campo entre aspas).
+// Aceita fim de linha \n, \r\n e só \r.
 export function lerLinhasCsv(texto, separador) {
   const linhas = [];
   let linha = [];
@@ -207,8 +231,10 @@ export function converterValor(texto, formatoValor) {
 }
 
 // Lê o texto do arquivo conforme o formato. Devolve o mesmo formato que a tela
-// de importação já usa: { linhas, erros, ignoradas, mes }.
+// de importação já usa: { linhas, erros, ignoradas, mes, mesesDisponiveis }.
 // negativoCredito só é usado quando débito e crédito vêm em colunas separadas.
+// Com formato.multilinha, linhas sem data complementam o lançamento anterior
+// (ou são ignoradas, como totais e rodapés) e linhas sem valor são ignoradas.
 export function lerComFormato(
   texto,
   formato,
@@ -219,6 +245,7 @@ export function lerComFormato(
     erros: [],
     ignoradas: [],
     mes: "",
+    mesesDisponiveis: [],
     colunas: null,
   };
 
@@ -252,7 +279,7 @@ export function lerComFormato(
       const indice = cabecalhoNormalizado.indexOf(normalizar(especificacao));
       if (indice < 0) {
         problemas.push(
-          `Coluna "${especificacao}" (${rotulo}) não encontrada no cabeçalho. Colunas do arquivo: ${cabecalho.join(", ")}`,
+          `Coluna "${especificacao}" (${rotulo}) não encontrada no cabeçalho. Colunas do arquivo: ${cabecalho.filter(Boolean).join(", ")}`,
         );
       }
       return indice;
@@ -284,6 +311,8 @@ export function lerComFormato(
   }
 
   const ignorar = (formato.ignorar || []).map((t) => normalizar(t));
+  const multilinha = Boolean(formato.multilinha);
+  let ultimo = null;
 
   for (let r = posicao; r < todas.length; r++) {
     const linha = todas[r];
@@ -291,14 +320,42 @@ export function lerComFormato(
     const n = r + 1;
 
     const descricaoCompleta = (linha[iDescricao] ?? "").trim();
+    const textoValor =
+      formato.valorModo === "separado"
+        ? [linha[iDebito], linha[iCredito]].filter(Boolean).join(" / ")
+        : (linha[iValor] ?? "");
+    const temValor = textoValor !== "";
+
+    if (multilinha) {
+      if (!converterData(linha[iData], formato.formatoData)) {
+        const semData = (linha[iData] ?? "") === "";
+        if (semData && descricaoCompleta && !temValor && ultimo) {
+          ultimo.descricao = `${ultimo.descricao} - ${descricaoCompleta}`.slice(
+            0,
+            TAMANHO_MAXIMO_DESCRICAO,
+          );
+        } else {
+          resultado.ignoradas.push(
+            `Linha ${n}: ${descricaoCompleta || linha.filter(Boolean).join(" ")} (sem data)`,
+          );
+          ultimo = null;
+        }
+        continue;
+      }
+      if (!temValor) {
+        resultado.ignoradas.push(
+          `Linha ${n}: ${descricaoCompleta} (sem valor)`,
+        );
+        ultimo = null;
+        continue;
+      }
+    }
+
     if (ignorar.includes(normalizar(descricaoCompleta))) {
-      const textoValor =
-        formato.valorModo === "separado"
-          ? [linha[iDebito], linha[iCredito]].filter(Boolean).join(" / ")
-          : linha[iValor];
       resultado.ignoradas.push(
-        `Linha ${n}: ${descricaoCompleta} (${textoValor ?? ""})`,
+        `Linha ${n}: ${descricaoCompleta} (${textoValor})`,
       );
+      ultimo = null;
       continue;
     }
 
@@ -340,39 +397,66 @@ export function lerComFormato(
       }
     }
 
-    resultado.linhas.push({
+    ultimo = {
       data,
       descricao: descricaoCompleta.slice(0, TAMANHO_MAXIMO_DESCRICAO),
       valor,
       origem: "",
       responsavel: "",
       previsao: null,
-    });
+    };
+    resultado.linhas.push(ultimo);
   }
 
   if (resultado.erros.length === 0 && resultado.linhas.length === 0) {
     resultado.erros.push("Arquivo sem transações");
   }
 
-  const meses = [
-    ...new Set(resultado.linhas.map((l) => l.data.slice(0, 7))),
-  ].sort();
-  if (meses.length > 1) {
-    resultado.erros.push(
-      `O arquivo tem movimentos de meses diferentes (${meses.join(", ")})`,
-    );
+  // meses encontrados; quando há mais de um, quem chama escolhe qual importar
+  const contagem = new Map();
+  for (const l of resultado.linhas) {
+    const mes = l.data.slice(0, 7);
+    contagem.set(mes, (contagem.get(mes) || 0) + 1);
   }
-  resultado.mes = meses.length === 1 ? meses[0] : "";
+  resultado.mesesDisponiveis = [...contagem.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([mes, quantidade]) => ({ mes, quantidade }));
+  resultado.mes =
+    resultado.mesesDisponiveis.length === 1
+      ? resultado.mesesDisponiveis[0].mes
+      : "";
   return resultado;
+}
+
+// Fica só com os movimentos do mês escolhido (AAAA-MM). Os de outros meses
+// viram um aviso na lista de ignoradas.
+export function filtrarMes(resultado, mes) {
+  const linhas = resultado.linhas.filter((l) => l.data.slice(0, 7) === mes);
+  const fora = resultado.linhas.length - linhas.length;
+  const ignoradas =
+    fora > 0
+      ? [
+          ...resultado.ignoradas,
+          `${fora} movimento${fora > 1 ? "s" : ""} de outros meses não ${fora > 1 ? "serão importados" : "será importado"} agora`,
+        ]
+      : resultado.ignoradas;
+  return {
+    ...resultado,
+    linhas,
+    ignoradas,
+    mes,
+    mesesDisponiveis: [{ mes, quantidade: linhas.length }],
+  };
 }
 
 // Propõe um formato a partir de um arquivo de amostra (usado pelo assistente).
 export function detectarFormato(texto) {
   const avisos = [];
   const separador = detectarSeparador(texto);
-  const todas = lerLinhasCsv(texto, SEPARADORES[separador]).filter(
-    (l) => !linhaVazia(l),
-  );
+  const brutas = lerLinhasCsv(texto, SEPARADORES[separador]);
+  const todas = brutas
+    .map((linha, indiceBruto) => ({ linha, indiceBruto }))
+    .filter((x) => !linhaVazia(x.linha));
   if (todas.length === 0) return null;
 
   const pareceData = (s) =>
@@ -380,21 +464,44 @@ export function detectarFormato(texto) {
   const pareceNumero = (s) =>
     Number.isFinite(converterValor(s, "virgula")) ||
     Number.isFinite(converterValor(s, "ponto"));
+  const preenchidas = (l) => l.filter((c) => c !== "").length;
 
-  const cabecalho = !todas[0].some(pareceData);
-  const dados = todas.slice(cabecalho ? 1 : 0, (cabecalho ? 1 : 0) + 30);
-  const largura = Math.max(...todas.slice(0, 31).map((l) => l.length));
+  // primeira linha de dados: a primeira com uma data e ao menos duas células preenchidas
+  let indiceDados = todas.findIndex(
+    (x) => x.linha.some(pareceData) && preenchidas(x.linha) >= 2,
+  );
+  if (indiceDados < 0) indiceDados = Math.min(1, todas.length - 1);
+
+  // a linha logo acima é o cabeçalho; linhas de título antes dela são puladas
+  let cabecalho = false;
+  let linhasPular = todas[indiceDados].indiceBruto;
+  if (indiceDados > 0) {
+    const anterior = todas[indiceDados - 1];
+    if (!anterior.linha.some(pareceData) && preenchidas(anterior.linha) >= 2) {
+      cabecalho = true;
+      linhasPular = anterior.indiceBruto;
+    }
+  } else {
+    linhasPular = todas[0].indiceBruto;
+  }
+
+  const linhaCabecalho = cabecalho ? todas[indiceDados - 1].linha : null;
+  const dados = todas.slice(indiceDados, indiceDados + 40).map((x) => x.linha);
+  const largura = Math.max(
+    ...dados.map((l) => l.length),
+    linhaCabecalho?.length ?? 0,
+  );
 
   const valoresDe = (c) => dados.map((l) => l[c] ?? "").filter((v) => v !== "");
   const fracao = (valores, teste) =>
     valores.length === 0 ? 0 : valores.filter(teste).length / valores.length;
-  const nomeColuna = (c) => (cabecalho ? todas[0][c] : String(c + 1));
-  const nomesNormalizados = cabecalho ? todas[0].map(normalizar) : [];
+  const nomeColuna = (c) => (cabecalho ? linhaCabecalho[c] : String(c + 1));
+  const nomesNormalizados = cabecalho ? linhaCabecalho.map(normalizar) : [];
 
   // data
   let indiceData = -1;
   for (let c = 0; c < largura && indiceData < 0; c++) {
-    if (fracao(valoresDe(c), pareceData) >= 0.8) indiceData = c;
+    if (fracao(valoresDe(c), pareceData) >= 0.6) indiceData = c;
   }
   let formatoData = "dd/mm/aaaa";
   if (indiceData >= 0) {
@@ -438,7 +545,7 @@ export function detectarFormato(texto) {
     for (let c = 0; c < largura; c++) {
       if (c === indiceData) continue;
       const valores = valoresDe(c);
-      if (valores.length === 0 || fracao(valores, pareceNumero) < 0.8) continue;
+      if (valores.length === 0 || fracao(valores, pareceNumero) < 0.6) continue;
       let pontos = 0;
       if (
         cabecalho &&
@@ -498,13 +605,17 @@ export function detectarFormato(texto) {
   }
   if (indiceDescricao < 0) avisos.push("Não encontrei a coluna da descrição");
 
+  // linhas sem data depois do primeiro lançamento (complementos, totais, rodapés)
+  const multilinha =
+    indiceData >= 0 && dados.some((l) => !pareceData(l[indiceData] ?? ""));
+
   return {
     formato: {
       nome: "",
       codificacao: "auto",
       separador,
       cabecalho,
-      linhasPular: 0,
+      linhasPular,
       colData: indiceData >= 0 ? nomeColuna(indiceData) : "",
       colDescricao: indiceDescricao >= 0 ? nomeColuna(indiceDescricao) : "",
       valorModo,
@@ -516,6 +627,7 @@ export function detectarFormato(texto) {
       colCredito: valorModo === "separado" ? nomeColuna(indiceCredito) : "",
       formatoData,
       formatoValor,
+      multilinha,
       ignorar: [],
     },
     avisos,

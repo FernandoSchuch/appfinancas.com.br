@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { decodificar, lerComFormato } from "infra/importacao.js";
+import { decodificar, filtrarMes, lerComFormato } from "infra/importacao.js";
 
 // Pareia cada linha do arquivo com um movimento já gravado (mesma data,
 // descrição e valor), na ordem, e copia origem e responsável do banco.
@@ -65,6 +65,7 @@ export default function Importar() {
   const [linhas, setLinhas] = useState([]);
   const [previsoes, setPrevisoes] = useState([]);
   const [dialogo, setDialogo] = useState(null);
+  const [pendente, setPendente] = useState(null);
   const [mes, setMes] = useState("");
   const [existentesTotal, setExistentesTotal] = useState(0);
   const [erros, setErros] = useState([]);
@@ -101,6 +102,7 @@ export default function Importar() {
     setLinhas([]);
     setPrevisoes([]);
     setDialogo(null);
+    setPendente(null);
     setMes("");
     setExistentesTotal(0);
     setErros([]);
@@ -130,23 +132,8 @@ export default function Importar() {
     : false;
   const formatoSelecionado = formatos.find((f) => String(f.id) === formatoId);
 
-  async function aoEscolherArquivo(event) {
-    const arquivo = event.target.files[0];
-    event.target.value = "";
-    if (!arquivo || !formatoSelecionado) return;
-
-    setMensagem(null);
-    limparImportacao();
-
-    const bytes = new Uint8Array(await arquivo.arrayBuffer());
-    const { texto } = decodificar(bytes, formatoSelecionado.codificacao);
-    const resultado = lerComFormato(texto, formatoSelecionado, {
-      negativoCredito,
-    });
-    setErros(resultado.erros);
-    setIgnoradas(resultado.ignoradas);
-    if (resultado.erros.length > 0) return;
-
+  // consulta o que já existe no mês e abre a tabela para classificar
+  async function prosseguir(resultado) {
     try {
       const [dadosExistentes, listaPrevisoes] = await Promise.all([
         consultar(
@@ -165,6 +152,38 @@ export default function Importar() {
     } catch (erro) {
       setMensagem({ tipo: "erro", texto: erro.message });
     }
+  }
+
+  async function aoEscolherArquivo(event) {
+    const arquivo = event.target.files[0];
+    event.target.value = "";
+    if (!arquivo || !formatoSelecionado) return;
+
+    setMensagem(null);
+    limparImportacao();
+
+    const bytes = new Uint8Array(await arquivo.arrayBuffer());
+    const { texto } = decodificar(bytes, formatoSelecionado.codificacao);
+    const resultado = lerComFormato(texto, formatoSelecionado, {
+      negativoCredito,
+    });
+    setErros(resultado.erros);
+    setIgnoradas(resultado.ignoradas);
+    if (resultado.erros.length > 0) return;
+
+    // arquivo com mais de um mês: a pessoa escolhe qual importar
+    if (resultado.mesesDisponiveis.length > 1) {
+      setPendente(resultado);
+      return;
+    }
+    await prosseguir(resultado);
+  }
+
+  async function escolherMes(mesEscolhido) {
+    const filtrado = filtrarMes(pendente, mesEscolhido);
+    setPendente(null);
+    setIgnoradas(filtrado.ignoradas);
+    await prosseguir(filtrado);
   }
 
   function alterarLinha(indice, campo, valor) {
@@ -414,6 +433,33 @@ export default function Importar() {
             <Link href="/formatos">Formatos de importação</Link>.
           </p>
         </>
+      )}
+
+      {pendente && (
+        <div
+          style={{
+            border: "1px solid var(--borda)",
+            background: "var(--card)",
+            borderRadius: 8,
+            padding: 16,
+            marginBottom: 16,
+            maxWidth: 640,
+          }}
+        >
+          <p style={{ marginTop: 0 }}>
+            O arquivo tem movimentos de mais de um mês. Qual mês você quer
+            importar agora? Os movimentos dos outros meses ficam de fora desta
+            importação.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {pendente.mesesDisponiveis.map((m) => (
+              <button key={m.mes} onClick={() => escolherMes(m.mes)}>
+                {formatarMes(m.mes)} · {m.quantidade}{" "}
+                {m.quantidade === 1 ? "movimento" : "movimentos"}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {ignoradas.length > 0 && (

@@ -35,6 +35,7 @@ const FORMULARIO_VAZIO = {
   codificacao: "auto",
   separador: "auto",
   cabecalho: true,
+  multilinha: false,
   linhasPular: "0",
   colData: "",
   colDescricao: "",
@@ -71,6 +72,7 @@ function paraFormulario(formato, id) {
     codificacao: formato.codificacao ?? "auto",
     separador: formato.separador ?? "auto",
     cabecalho: formato.cabecalho ?? true,
+    multilinha: formato.multilinha ?? false,
     linhasPular: String(formato.linhasPular ?? 0),
     colData: formato.colData ?? "",
     colDescricao: formato.colDescricao ?? "",
@@ -88,6 +90,7 @@ function paraFormatoLeitura(form) {
   return {
     separador: form.separador,
     cabecalho: form.cabecalho,
+    multilinha: form.multilinha,
     linhasPular: Number(form.linhasPular) || 0,
     colData: form.colData,
     colDescricao: form.colDescricao,
@@ -463,6 +466,17 @@ export default function Formatos() {
                 É um cabeçalho (nomes das colunas)
               </label>
             </Campo>
+            <Campo rotulo="Linhas sem data">
+              <label title="Para arquivos como o do Bradesco, em que o complemento do lançamento vem na linha de baixo">
+                <input
+                  type="checkbox"
+                  checked={editor.multilinha}
+                  onChange={(e) => alterar("multilinha", e.target.checked)}
+                />{" "}
+                Complementam o lançamento anterior (totais e rodapés são
+                ignorados)
+              </label>
+            </Campo>
           </div>
 
           {!editor.cabecalho && (
@@ -598,8 +612,13 @@ export default function Formatos() {
               <p>
                 {previa.linhas.length} linhas lidas · {previa.ignoradas.length}{" "}
                 ignoradas
-                {previa.mes &&
-                  ` · mês ${previa.mes.slice(5)}/${previa.mes.slice(0, 4)}`}
+                {previa.mesesDisponiveis.length > 0 &&
+                  ` · ${previa.mesesDisponiveis.length > 1 ? "meses" : "mês"}: ${previa.mesesDisponiveis
+                    .map(
+                      (m) =>
+                        `${m.mes.slice(5)}/${m.mes.slice(0, 4)} (${m.quantidade})`,
+                    )
+                    .join(", ")}`}
               </p>
               {previa.erros.length > 0 && (
                 <ul style={{ color: "crimson" }}>

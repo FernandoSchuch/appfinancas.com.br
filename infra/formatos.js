@@ -20,6 +20,7 @@ export const RETORNO_FORMATO = `
   fmt_col_credito AS "colCredito",
   fmt_formato_data AS "formatoData",
   fmt_formato_valor AS "formatoValor",
+  (fmt_multilinha = 'S') AS multilinha,
   fmt_ignorar AS ignorar
 `;
 
@@ -42,6 +43,10 @@ export function lerFormato(body) {
   }
   if (typeof body.cabecalho !== "boolean") {
     return { erro: "Informe se a primeira linha é cabeçalho" };
+  }
+  const multilinha = body.multilinha ?? false;
+  if (typeof multilinha !== "boolean") {
+    return { erro: "Informe se o arquivo tem linhas sem data" };
   }
   const linhasPular = body.linhasPular ?? 0;
   if (!Number.isInteger(linhasPular) || linhasPular < 0 || linhasPular > 100) {
@@ -72,6 +77,7 @@ export function lerFormato(body) {
     codificacao: body.codificacao,
     separador: body.separador,
     cabecalho: body.cabecalho,
+    multilinha,
     linhasPular,
     formatoData: body.formatoData,
     formatoValor: body.formatoValor,
@@ -112,7 +118,7 @@ export function lerFormato(body) {
   return { dados };
 }
 
-// valores na ordem dos parâmetros $1..$14 usados no INSERT e no UPDATE
+// valores na ordem dos parâmetros $1..$15 usados no INSERT e no UPDATE
 export function valoresFormato(d) {
   return [
     d.nome,
@@ -129,5 +135,6 @@ export function valoresFormato(d) {
     d.formatoData,
     d.formatoValor,
     d.ignorar,
+    d.multilinha,
   ];
 }

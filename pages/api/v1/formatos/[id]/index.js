@@ -42,12 +42,13 @@ async function formato(request, response) {
             fmt_col_credito = $11::varchar,
             fmt_formato_data = $12::varchar,
             fmt_formato_valor = $13::varchar,
-            fmt_ignorar = $14::text[]
-        WHERE fmt_formato = $15::numeric
+            fmt_ignorar = $14::text[],
+            fmt_multilinha = CASE WHEN $15::boolean THEN 'S' ELSE 'N' END
+        WHERE fmt_formato = $16::numeric
           AND NOT EXISTS (
             SELECT 1 FROM formatos_importacao
             WHERE lower(fmt_nome) = lower($1::varchar)
-              AND fmt_formato <> $15::numeric
+              AND fmt_formato <> $16::numeric
           )
         RETURNING ${RETORNO_FORMATO}
       `,
