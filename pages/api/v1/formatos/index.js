@@ -20,11 +20,12 @@ async function formatos(request, response) {
         INSERT INTO formatos_importacao
           (fmt_nome, fmt_codificacao, fmt_separador, fmt_cabecalho, fmt_linhas_pular,
            fmt_col_data, fmt_col_descricao, fmt_valor_modo, fmt_col_valor, fmt_col_debito,
-           fmt_col_credito, fmt_formato_data, fmt_formato_valor, fmt_ignorar)
+           fmt_col_credito, fmt_formato_data, fmt_formato_valor, fmt_ignorar, fmt_multilinha)
         SELECT $1::varchar, $2::varchar, $3::varchar,
                CASE WHEN $4::boolean THEN 'S' ELSE 'N' END,
                $5::int, $6::varchar, $7::varchar, $8::varchar, $9::varchar, $10::varchar,
-               $11::varchar, $12::varchar, $13::varchar, $14::text[]
+               $11::varchar, $12::varchar, $13::varchar, $14::text[],
+               CASE WHEN $15::boolean THEN 'S' ELSE 'N' END
         WHERE NOT EXISTS (
           SELECT 1 FROM formatos_importacao WHERE lower(fmt_nome) = lower($1::varchar)
         )
