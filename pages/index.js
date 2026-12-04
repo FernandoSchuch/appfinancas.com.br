@@ -27,6 +27,12 @@ const TELAS = [
     titulo: "Formatos de importação",
     descricao: "Define como ler o CSV de cada banco ou cartão",
   },
+  {
+    href: "/fechamento",
+    titulo: "Fechamento do mês",
+    descricao:
+      "Encerra o mês, grava o saldo das contas e libera o mês seguinte",
+  },
 ];
 
 export default function Menu() {

@@ -59,6 +59,9 @@ export function lerLancamento(body) {
 }
 
 export function tratarErroBanco(error, response) {
+  if (error.code === "FC001" || error.code === "FC002") {
+    return response.status(409).json({ error: error.message });
+  }
   if (error.code === "23503" || error.code === "23502") {
     return response
       .status(400)

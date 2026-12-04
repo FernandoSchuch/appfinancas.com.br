@@ -612,13 +612,8 @@ export default function Formatos() {
               <p>
                 {previa.linhas.length} linhas lidas · {previa.ignoradas.length}{" "}
                 ignoradas
-                {previa.mesesDisponiveis.length > 0 &&
-                  ` · ${previa.mesesDisponiveis.length > 1 ? "meses" : "mês"}: ${previa.mesesDisponiveis
-                    .map(
-                      (m) =>
-                        `${m.mes.slice(5)}/${m.mes.slice(0, 4)} (${m.quantidade})`,
-                    )
-                    .join(", ")}`}
+                {previa.mes &&
+                  ` · mês ${previa.mes.slice(5)}/${previa.mes.slice(0, 4)}`}
               </p>
               {previa.erros.length > 0 && (
                 <ul style={{ color: "crimson" }}>
