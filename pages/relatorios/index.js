@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import EvolucaoSaldo from "componentes/EvolucaoSaldo.js";
 import {
   Bar,
   BarChart,
@@ -102,12 +103,24 @@ export default function Relatorios() {
 
   const situacao = (resultado) => {
     if (resultado > 0) {
-      return { texto: "Créditos maiores", fundo: "var(--fundo-ok)", cor: "var(--ok)" };
+      return {
+        texto: "Créditos maiores",
+        fundo: "var(--fundo-ok)",
+        cor: "var(--ok)",
+      };
     }
     if (resultado < 0) {
-      return { texto: "Débitos maiores", fundo: "var(--fundo-erro)", cor: "var(--erro)" };
+      return {
+        texto: "Débitos maiores",
+        fundo: "var(--fundo-erro)",
+        cor: "var(--erro)",
+      };
     }
-    return { texto: "Empate", fundo: "var(--fundo-neutro)", cor: "var(--texto-suave)" };
+    return {
+      texto: "Empate",
+      fundo: "var(--fundo-neutro)",
+      cor: "var(--texto-suave)",
+    };
   };
 
   return (
@@ -230,6 +243,7 @@ export default function Relatorios() {
           </tbody>
         </table>
       )}
+      <EvolucaoSaldo meses={meses} contasSel={contasSel} />
     </main>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { decodificar, filtrarMes, lerComFormato } from "infra/importacao.js";
+import useSituacaoFechamento from "componentes/useSituacaoFechamento.js";
+import AvisoFechamento from "componentes/AvisoFechamento.js";
 
 // Pareia cada linha do arquivo com um movimento já gravado (mesma data,
 // descrição e valor), na ordem, e copia origem e responsável do banco.
@@ -72,6 +74,11 @@ export default function Importar() {
   const [ignoradas, setIgnoradas] = useState([]);
   const [mensagem, setMensagem] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const {
+    situacao,
+    recarregar: recarregarSituacao,
+    bloqueio,
+  } = useSituacaoFechamento();
 
   useEffect(() => {
     Promise.all([consultar("/api/v1/listas"), consultar("/api/v1/formatos")])
@@ -92,6 +99,7 @@ export default function Importar() {
       ]);
       setListas(dadosListas);
       setFormatos(dadosFormatos);
+      recarregarSituacao();
       setMensagem({ tipo: "ok", texto: "Listas atualizadas" });
     } catch (erro) {
       setMensagem({ tipo: "erro", texto: erro.message });
@@ -134,6 +142,11 @@ export default function Importar() {
 
   // consulta o que já existe no mês e abre a tabela para classificar
   async function prosseguir(resultado) {
+    const bloqueado = bloqueio(resultado.mes);
+    if (bloqueado) {
+      setMensagem({ tipo: "erro", texto: bloqueado });
+      return;
+    }
     try {
       const [dadosExistentes, listaPrevisoes] = await Promise.all([
         consultar(
@@ -349,6 +362,7 @@ export default function Importar() {
         <Link href="/">← Voltar ao menu</Link>
       </p>
       <h1>Importar CSV</h1>
+      <AvisoFechamento situacao={situacao} />
 
       <div
         style={{
@@ -452,12 +466,21 @@ export default function Importar() {
             importação.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {pendente.mesesDisponiveis.map((m) => (
-              <button key={m.mes} onClick={() => escolherMes(m.mes)}>
-                {formatarMes(m.mes)} · {m.quantidade}{" "}
-                {m.quantidade === 1 ? "movimento" : "movimentos"}
-              </button>
-            ))}
+            {pendente.mesesDisponiveis.map((m) => {
+              const motivo = bloqueio(m.mes);
+              return (
+                <button
+                  key={m.mes}
+                  onClick={() => escolherMes(m.mes)}
+                  disabled={Boolean(motivo)}
+                  title={motivo ?? ""}
+                >
+                  {formatarMes(m.mes)} · {m.quantidade}{" "}
+                  {m.quantidade === 1 ? "movimento" : "movimentos"}
+                  {motivo ? " 🔒" : ""}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

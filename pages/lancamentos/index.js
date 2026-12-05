@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import useSituacaoFechamento from "componentes/useSituacaoFechamento.js";
+import AvisoFechamento from "componentes/AvisoFechamento.js";
 
 function converterValor(texto) {
   const t = String(texto).replace(/\s/g, "");
@@ -91,6 +93,7 @@ export default function Lancamentos() {
   const [editando, setEditando] = useState(null);
   const [mensagem, setMensagem] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  const { situacao, bloqueio } = useSituacaoFechamento();
 
   useEffect(() => {
     chamar("/api/v1/listas", "GET")
@@ -165,6 +168,13 @@ export default function Lancamentos() {
       setMensagem({ tipo: "erro", texto: erro });
       return;
     }
+    if (novo.natureza === "M") {
+      const bloqueado = bloqueio(novo.data.slice(0, 7));
+      if (bloqueado) {
+        setMensagem({ tipo: "erro", texto: bloqueado });
+        return;
+      }
+    }
     executar(async () => {
       const criado = await chamar(
         "/api/v1/lancamentos",
@@ -200,6 +210,14 @@ export default function Lancamentos() {
       setMensagem({ tipo: "erro", texto: erro });
       return;
     }
+    const bloqueioMes = [editando, original]
+      .filter((l) => l.natureza === "M")
+      .map((l) => bloqueio(l.data.slice(0, 7)))
+      .find(Boolean);
+    if (bloqueioMes) {
+      setMensagem({ tipo: "erro", texto: bloqueioMes });
+      return;
+    }
     if (editando.natureza !== original.natureza) {
       const ok = window.confirm(
         "Mudar a natureza altera o saldo da conta: o movimento manual entra no saldo, a previsão não. Continuar?",
@@ -223,6 +241,13 @@ export default function Lancamentos() {
   }
 
   function excluir(item) {
+    if (item.natureza === "M") {
+      const bloqueado = bloqueio(item.data.slice(0, 7));
+      if (bloqueado) {
+        setMensagem({ tipo: "erro", texto: bloqueado });
+        return;
+      }
+    }
     const aviso =
       item.natureza === "M" ? " O saldo da conta será ajustado." : "";
     if (!window.confirm(`Excluir "${item.descricao}"?${aviso}`)) return;
@@ -245,6 +270,7 @@ export default function Lancamentos() {
         <Link href="/">← Voltar ao menu</Link>
       </p>
       <h1>Lançamentos manuais</h1>
+      <AvisoFechamento situacao={situacao} />
 
       <div
         style={{
@@ -277,7 +303,11 @@ export default function Lancamentos() {
       </div>
 
       {mensagem && (
-        <p style={{ color: mensagem.tipo === "ok" ? "var(--ok)" : "var(--erro)" }}>
+        <p
+          style={{
+            color: mensagem.tipo === "ok" ? "var(--ok)" : "var(--erro)",
+          }}
+        >
           {mensagem.texto}
         </p>
       )}
@@ -368,8 +398,14 @@ export default function Lancamentos() {
             <tbody>
               {itens.map((item) => {
                 const emEdicao = editando?.id === item.id;
+                const travado =
+                  item.natureza === "M" &&
+                  Boolean(bloqueio(item.data.slice(0, 7)));
                 return (
-                  <tr key={item.id} style={{ borderTop: "1px solid var(--borda)" }}>
+                  <tr
+                    key={item.id}
+                    style={{ borderTop: "1px solid var(--borda)" }}
+                  >
                     {emEdicao ? (
                       <>
                         <td>
@@ -470,13 +506,15 @@ export default function Lancamentos() {
                         <td style={{ display: "flex", gap: 8 }}>
                           <button
                             onClick={() => iniciarEdicao(item)}
-                            disabled={ocupado}
+                            disabled={ocupado || travado}
+                            title={travado ? "Mês encerrado" : ""}
                           >
                             Editar
                           </button>
                           <button
                             onClick={() => excluir(item)}
-                            disabled={ocupado}
+                            disabled={ocupado || travado}
+                            title={travado ? "Mês encerrado" : ""}
                           >
                             Excluir
                           </button>
