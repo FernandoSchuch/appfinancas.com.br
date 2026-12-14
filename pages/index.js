@@ -12,8 +12,9 @@ const TELAS = [
   {
     href: "/lancamentos",
     icone: "📝",
-    titulo: "Lançamentos manuais",
-    descricao: "Previsões e movimentos manuais, como ajustes de saldo",
+    titulo: "Lançamentos",
+    descricao:
+      "Todos os movimentos do mês: filtrar, incluir, alterar e excluir",
   },
   {
     href: "/recorrentes",

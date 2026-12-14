@@ -503,3 +503,103 @@ td.acoes {
 td.acoes button {
   margin-right: 6px;
 }
+
+/* ---------- janela (modal) ---------- */
+
+.modal-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal {
+  width: 100%;
+  max-width: 640px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--texto);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 20px 22px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.form-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.form-grade label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.form-grade label.largo {
+  grid-column: 1 / -1;
+}
+
+.form-grade input,
+.form-grade select {
+  width: 100%;
+}
+
+.modal-botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+@media (max-width: 520px) {
+  .form-grade {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- seleção em lote e etiquetas ---------- */
+
+.barra-selecao {
+  position: sticky;
+  top: 60px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--primario);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+
+.etiqueta {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--fundo-neutro);
+  color: var(--texto-suave);
+}
+
+.etiqueta.P {
+  background: var(--fundo-alerta);
+  color: var(--alerta);
+}
+
+.etiqueta.M {
+  background: var(--fundo-ok);
+  color: var(--ok);
+}

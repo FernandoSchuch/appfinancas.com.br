@@ -4,29 +4,41 @@ import { RETORNO, lerLancamento, tratarErroBanco } from "infra/lancamentos.js";
 
 async function lancamentos(request, response) {
   if (request.method === "GET") {
-    const conta = Number(request.query.conta);
+    // conta é opcional: sem ela, devolve as de todas as contas
+    const contaTexto = request.query.conta;
+    const conta =
+      contaTexto === undefined || contaTexto === "" ? null : Number(contaTexto);
     const mes = request.query.mes || "";
     const natureza = request.query.natureza;
 
-    if (!Number.isInteger(conta) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+    if (
+      (conta !== null && !Number.isInteger(conta)) ||
+      !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)
+    ) {
       return response.status(400).json({ error: "Conta ou mês inválido" });
     }
-    if (natureza !== undefined && natureza !== "P" && natureza !== "M") {
+    if (
+      natureza !== undefined &&
+      natureza !== "I" &&
+      natureza !== "P" &&
+      natureza !== "M"
+    ) {
       return response.status(400).json({ error: "Natureza inválida" });
     }
     const { inicio, fim } = limitesDoMes(mes);
 
+    // sem natureza, devolve tudo: importados, previsões e manuais
     const result = await database.query({
       text: `
         SELECT ${RETORNO}
         FROM movimentos
-        WHERE con_conta = $1::numeric
+        WHERE ($1::numeric IS NULL OR con_conta = $1::numeric)
           AND mov_natureza::text = ANY($2::text[])
           AND mov_data >= $3::date
           AND mov_data < $4::date
         ORDER BY mov_data, mov_movimento
       `,
-      values: [conta, natureza ? [natureza] : ["P", "M"], inicio, fim],
+      values: [conta, natureza ? [natureza] : ["I", "P", "M"], inicio, fim],
     });
     return response.status(200).json(result.rows);
   }

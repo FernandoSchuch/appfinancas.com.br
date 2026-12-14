@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSituacaoFechamento from "componentes/useSituacaoFechamento.js";
 import AvisoFechamento from "componentes/AvisoFechamento.js";
 
@@ -14,9 +14,12 @@ function converterValor(texto) {
 const moeda = (v) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const formatarMes = (mes) => `${mes.slice(5)}/${mes.slice(0, 4)}`;
-const mesAtual = () => new Date().toISOString().slice(0, 7);
+const mesAtual = () => {
+  const hoje = new Date();
+  return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+};
 const rotuloTipo = (tipo) => (tipo === "C" ? "Crédito" : "Débito");
-const rotuloNatureza = (n) => (n === "M" ? "Movimento manual" : "Previsão");
+const ROTULO_NATUREZA = { I: "Importado", P: "Previsão", M: "Manual" };
 
 const ordenar = (lista) =>
   [...lista].sort(
@@ -25,7 +28,9 @@ const ordenar = (lista) =>
       a.descricao.localeCompare(b.descricao, "pt-BR", { sensitivity: "base" }),
   );
 
-const formularioVazio = (mes) => ({
+const formularioVazio = (mes, conta) => ({
+  id: null,
+  conta: conta || "",
   data: `${mes}-01`,
   descricao: "",
   tipo: "D",
@@ -38,6 +43,7 @@ const formularioVazio = (mes) => ({
 async function chamar(url, metodo, corpo) {
   const resposta = await fetch(url, {
     method: metodo,
+    cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
@@ -46,10 +52,10 @@ async function chamar(url, metodo, corpo) {
   return dados;
 }
 
-function Selecao({ valor, aoMudar, lista }) {
+function Selecao({ valor, aoMudar, lista, vazio = "Selecione..." }) {
   return (
     <select value={valor} onChange={(e) => aoMudar(e.target.value)}>
-      <option value="">Selecione...</option>
+      <option value="">{vazio}</option>
       {lista.map((i) => (
         <option key={i.id} value={i.id}>
           {i.descricao}
@@ -59,16 +65,8 @@ function Selecao({ valor, aoMudar, lista }) {
   );
 }
 
-function SelecaoNatureza({ valor, aoMudar }) {
-  return (
-    <select value={valor} onChange={(e) => aoMudar(e.target.value)}>
-      <option value="P">Previsão</option>
-      <option value="M">Movimento manual (ajuste)</option>
-    </select>
-  );
-}
-
 function validarLocal(f) {
+  if (f.conta === "") return "Informe a conta";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) return "Informe a data";
   if (f.descricao.trim() === "") return "Informe a descrição";
   const valor = converterValor(f.valor);
@@ -79,17 +77,139 @@ function validarLocal(f) {
   return null;
 }
 
+// janela para criar e alterar lançamentos (previsão ou movimento manual)
+function Modal({ form, setForm, listas, aoSalvar, aoFechar, ocupado, erro }) {
+  useEffect(() => {
+    const aoTeclar = (e) => e.key === "Escape" && aoFechar();
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [aoFechar]);
+
+  const mudar = (campo) => (valor) => setForm({ ...form, [campo]: valor });
+  const editando = form.id !== null;
+
+  return (
+    <div className="modal-fundo" onClick={aoFechar}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 style={{ marginTop: 0 }}>
+          {editando ? "Alterar lançamento" : "Novo lançamento"}
+        </h3>
+
+        {erro && <p className="msg erro">{erro}</p>}
+
+        <div className="form-grade">
+          <label>
+            Natureza
+            <select
+              value={form.natureza}
+              onChange={(e) => mudar("natureza")(e.target.value)}
+            >
+              <option value="P">Previsão (não altera o saldo)</option>
+              <option value="M">Movimento manual (altera o saldo)</option>
+            </select>
+          </label>
+          <label>
+            Data
+            <input
+              type="date"
+              value={form.data}
+              onChange={(e) => mudar("data")(e.target.value)}
+            />
+          </label>
+          <label className="largo">
+            Nome
+            <input
+              autoFocus
+              value={form.descricao}
+              maxLength={500}
+              onChange={(e) => mudar("descricao")(e.target.value)}
+            />
+          </label>
+          <label>
+            Tipo
+            <select
+              value={form.tipo}
+              onChange={(e) => mudar("tipo")(e.target.value)}
+            >
+              <option value="D">Débito</option>
+              <option value="C">Crédito</option>
+            </select>
+          </label>
+          <label>
+            Valor
+            <input
+              placeholder="Ex.: 68,84"
+              inputMode="decimal"
+              value={form.valor}
+              onChange={(e) => mudar("valor")(e.target.value)}
+            />
+          </label>
+          <label>
+            Conta
+            <Selecao
+              valor={form.conta}
+              aoMudar={mudar("conta")}
+              lista={listas.contas}
+            />
+          </label>
+          <label>
+            Origem
+            <Selecao
+              valor={form.origem}
+              aoMudar={mudar("origem")}
+              lista={listas.origens}
+            />
+          </label>
+          <label>
+            Responsável
+            <Selecao
+              valor={form.responsavel}
+              aoMudar={mudar("responsavel")}
+              lista={listas.responsaveis}
+            />
+          </label>
+        </div>
+
+        {form.natureza === "M" && (
+          <p className="msg alerta">
+            Movimento manual altera o saldo da conta imediatamente.
+          </p>
+        )}
+
+        <div className="modal-botoes">
+          <button onClick={aoFechar} disabled={ocupado}>
+            Cancelar
+          </button>
+          <button className="primario" onClick={aoSalvar} disabled={ocupado}>
+            {editando ? "Salvar" : "Incluir"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Lancamentos() {
   const [listas, setListas] = useState({
     contas: [],
     origens: [],
     responsaveis: [],
   });
-  const [conta, setConta] = useState("");
   const [mes, setMes] = useState(mesAtual());
   const [itens, setItens] = useState([]);
-  const [novo, setNovo] = useState(formularioVazio(mesAtual()));
-  const [editando, setEditando] = useState(null);
+  const [carregando, setCarregando] = useState(false);
+  const [filtroConta, setFiltroConta] = useState("");
+  const [filtroResp, setFiltroResp] = useState("");
+  const [filtroNatureza, setFiltroNatureza] = useState("");
+  const [filtroTexto, setFiltroTexto] = useState("");
+  const [marcados, setMarcados] = useState(() => new Set());
+  const [modal, setModal] = useState(null);
+  const [erroModal, setErroModal] = useState(null);
   const [mensagem, setMensagem] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const { situacao, bloqueio } = useSituacaoFechamento();
@@ -102,35 +222,77 @@ export default function Lancamentos() {
 
   async function atualizarListas() {
     try {
-      const resposta = await fetch("/api/v1/listas", { cache: "no-store" });
-      const dados = await resposta.json();
-      if (!resposta.ok)
-        throw new Error(dados.error || "Erro ao carregar as listas");
-      setListas(dados);
+      setListas(await chamar("/api/v1/listas", "GET"));
       setMensagem({ tipo: "ok", texto: "Listas atualizadas" });
     } catch (erro) {
       setMensagem({ tipo: "erro", texto: erro.message });
     }
   }
 
+  // o mês e a conta vêm do servidor; responsável, natureza e nome são filtros
+  // locais, aplicados na hora
+  async function recarregar(mesConsulta = mes, contaConsulta = filtroConta) {
+    if (!/^\d{4}-\d{2}$/.test(mesConsulta)) return;
+    const consulta = contaConsulta ? `&conta=${contaConsulta}` : "";
+    setCarregando(true);
+    try {
+      const dados = await chamar(
+        `/api/v1/lancamentos?mes=${mesConsulta}${consulta}`,
+        "GET",
+      );
+      setItens(dados);
+      setMarcados(new Set());
+    } catch (erro) {
+      setMensagem({ tipo: "erro", texto: erro.message });
+    } finally {
+      setCarregando(false);
+    }
+  }
+
   useEffect(() => {
-    let cancelado = false;
-    setItens([]);
-    setEditando(null);
-    if (conta === "" || mes === "") return;
+    recarregar(mes, filtroConta);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mes, filtroConta]);
 
-    chamar(`/api/v1/lancamentos?conta=${conta}&mes=${mes}`, "GET")
-      .then((dados) => {
-        if (!cancelado) setItens(dados);
-      })
-      .catch((erro) => {
-        if (!cancelado) setMensagem({ tipo: "erro", texto: erro.message });
-      });
+  const nomeDe = (lista, id) => lista.find((i) => i.id === id)?.descricao ?? id;
 
-    return () => {
-      cancelado = true;
-    };
-  }, [conta, mes]);
+  const visiveis = useMemo(() => {
+    const texto = filtroTexto.trim().toLowerCase();
+    return ordenar(itens).filter(
+      (i) =>
+        (filtroResp === "" || String(i.responsavel) === filtroResp) &&
+        (filtroNatureza === "" || i.natureza === filtroNatureza) &&
+        (texto === "" || i.descricao.toLowerCase().includes(texto)),
+    );
+  }, [itens, filtroResp, filtroNatureza, filtroTexto]);
+
+  // importados e manuais de mês encerrado não podem ser apagados nem alterados
+  const travado = (item) =>
+    item.natureza !== "P" && Boolean(bloqueio(item.data.slice(0, 7)));
+
+  const selecionaveis = visiveis.filter((i) => !travado(i));
+  // só conta o que está visível: marcas escondidas por um filtro não valem
+  const selecionados = visiveis.filter((i) => marcados.has(i.id));
+  const todosMarcados =
+    selecionaveis.length > 0 && selecionaveis.every((i) => marcados.has(i.id));
+
+  function alternar(id) {
+    setMarcados((atuais) => {
+      const novo = new Set(atuais);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+  }
+
+  function alternarTodos() {
+    setMarcados(
+      todosMarcados ? new Set() : new Set(selecionaveis.map((i) => i.id)),
+    );
+  }
+
+  const somar = (lista, tipo) =>
+    lista.filter((i) => i.tipo === tipo).reduce((s, i) => s + i.valor, 0);
 
   async function executar(acao, textoOk) {
     setOcupado(true);
@@ -145,54 +307,49 @@ export default function Lancamentos() {
     }
   }
 
-  const montarCorpo = (f) => ({
-    conta: Number(conta),
-    data: f.data,
-    descricao: f.descricao,
-    tipo: f.tipo,
-    valor: converterValor(f.valor),
-    origem: Number(f.origem),
-    responsavel: Number(f.responsavel),
-    natureza: f.natureza,
-  });
+  function excluirLista(lista) {
+    if (lista.length === 0) return;
+    const porNatureza = ["I", "P", "M"]
+      .map((n) => [n, lista.filter((i) => i.natureza === n).length])
+      .filter(([, qtd]) => qtd > 0)
+      .map(([n, qtd]) => `${qtd} ${ROTULO_NATUREZA[n].toLowerCase()}`)
+      .join(", ");
+    const afetaSaldo = lista.some((i) => i.natureza !== "P");
+    const creditos = somar(lista, "C");
+    const debitos = somar(lista, "D");
+    const texto =
+      `Excluir ${lista.length} ${lista.length === 1 ? "lançamento" : "lançamentos"} de ${formatarMes(mes)}?\n` +
+      `(${porNatureza})\n` +
+      `Créditos ${moeda(creditos)} · Débitos ${moeda(debitos)}` +
+      (afetaSaldo
+        ? "\n\nO saldo das contas será ajustado (importados e manuais)."
+        : "") +
+      "\n\nEsta ação não pode ser desfeita.";
+    if (!window.confirm(texto)) return;
 
-  function trocarMes(valor) {
-    setMes(valor);
-    if (valor) setNovo((n) => ({ ...n, data: `${valor}-01` }));
+    executar(
+      async () => {
+        await chamar("/api/v1/lancamentos/excluir", "POST", {
+          ids: lista.map((i) => i.id),
+          mes,
+          conta: filtroConta ? Number(filtroConta) : null,
+        });
+        await recarregar();
+      },
+      `${lista.length} ${lista.length === 1 ? "lançamento excluído" : "lançamentos excluídos"}`,
+    );
   }
 
-  function incluir() {
-    const erro = validarLocal(novo);
-    if (erro) {
-      setMensagem({ tipo: "erro", texto: erro });
-      return;
-    }
-    if (novo.natureza === "M") {
-      const bloqueado = bloqueio(novo.data.slice(0, 7));
-      if (bloqueado) {
-        setMensagem({ tipo: "erro", texto: bloqueado });
-        return;
-      }
-    }
-    executar(async () => {
-      const criado = await chamar(
-        "/api/v1/lancamentos",
-        "POST",
-        montarCorpo(novo),
-      );
-      const mesCriado = criado.data.slice(0, 7);
-      if (mesCriado === mes) {
-        setItens((atuais) => ordenar([...atuais, criado]));
-      } else {
-        setMes(mesCriado);
-      }
-      setNovo({ ...formularioVazio(mesCriado), natureza: novo.natureza });
-    }, "Lançamento incluído");
+  function abrirNovo() {
+    setErroModal(null);
+    setModal(formularioVazio(mes, filtroConta));
   }
 
-  function iniciarEdicao(item) {
-    setEditando({
+  function abrirEdicao(item) {
+    setErroModal(null);
+    setModal({
       id: item.id,
+      conta: String(item.conta),
       data: item.data,
       descricao: item.descricao,
       tipo: item.tipo,
@@ -200,95 +357,130 @@ export default function Lancamentos() {
       origem: String(item.origem),
       responsavel: String(item.responsavel),
       natureza: item.natureza,
+      naturezaOriginal: item.natureza,
+      dataOriginal: item.data,
     });
   }
 
-  function salvar(original) {
-    const erro = validarLocal(editando);
+  async function salvarModal() {
+    const erro = validarLocal(modal);
     if (erro) {
-      setMensagem({ tipo: "erro", texto: erro });
+      setErroModal(erro);
       return;
     }
-    const bloqueioMes = [editando, original]
-      .filter((l) => l.natureza === "M")
-      .map((l) => bloqueio(l.data.slice(0, 7)))
+    const bloqueado = [modal.data, modal.dataOriginal]
+      .filter(Boolean)
+      .map((d) => d.slice(0, 7))
+      .map((m) =>
+        modal.natureza === "M" || modal.naturezaOriginal === "M"
+          ? bloqueio(m)
+          : null,
+      )
       .find(Boolean);
-    if (bloqueioMes) {
-      setMensagem({ tipo: "erro", texto: bloqueioMes });
+    if (bloqueado) {
+      setErroModal(bloqueado);
       return;
     }
-    if (editando.natureza !== original.natureza) {
-      const ok = window.confirm(
+    if (
+      modal.naturezaOriginal &&
+      modal.natureza !== modal.naturezaOriginal &&
+      !window.confirm(
         "Mudar a natureza altera o saldo da conta: o movimento manual entra no saldo, a previsão não. Continuar?",
-      );
-      if (!ok) return;
-    }
-    executar(async () => {
-      const atualizado = await chamar(
-        `/api/v1/lancamentos/${editando.id}`,
-        "PUT",
-        montarCorpo(editando),
-      );
-      setItens((atuais) => {
-        const semAntigo = atuais.filter((i) => i.id !== editando.id);
-        return atualizado.data.slice(0, 7) === mes
-          ? ordenar([...semAntigo, atualizado])
-          : semAntigo;
+      )
+    )
+      return;
+
+    const corpo = {
+      conta: Number(modal.conta),
+      data: modal.data,
+      descricao: modal.descricao,
+      tipo: modal.tipo,
+      valor: Math.round(converterValor(modal.valor) * 100) / 100,
+      origem: Number(modal.origem),
+      responsavel: Number(modal.responsavel),
+      natureza: modal.natureza,
+    };
+
+    setOcupado(true);
+    setErroModal(null);
+    try {
+      const salvo =
+        modal.id === null
+          ? await chamar("/api/v1/lancamentos", "POST", corpo)
+          : await chamar(`/api/v1/lancamentos/${modal.id}`, "PUT", corpo);
+      const mesSalvo = salvo.data.slice(0, 7);
+      setModal(null);
+      setMensagem({
+        tipo: "ok",
+        texto:
+          modal.id === null ? "Lançamento incluído" : "Lançamento alterado",
       });
-      setEditando(null);
-    }, "Lançamento alterado");
-  }
-
-  function excluir(item) {
-    if (item.natureza === "M") {
-      const bloqueado = bloqueio(item.data.slice(0, 7));
-      if (bloqueado) {
-        setMensagem({ tipo: "erro", texto: bloqueado });
-        return;
-      }
+      if (mesSalvo !== mes) setMes(mesSalvo);
+      else await recarregar();
+    } catch (erro) {
+      setErroModal(erro.message);
+    } finally {
+      setOcupado(false);
     }
-    const aviso =
-      item.natureza === "M" ? " O saldo da conta será ajustado." : "";
-    if (!window.confirm(`Excluir "${item.descricao}"?${aviso}`)) return;
-    executar(async () => {
-      await chamar(`/api/v1/lancamentos/${item.id}`, "DELETE");
-      setItens((atuais) => atuais.filter((i) => i.id !== item.id));
-      if (editando?.id === item.id) setEditando(null);
-    }, "Lançamento excluído");
   }
-
-  const nomeDe = (lista, id) => lista.find((i) => i.id === id)?.descricao ?? id;
-  const somar = (natureza, tipo) =>
-    itens
-      .filter((i) => i.natureza === natureza && i.tipo === tipo)
-      .reduce((soma, i) => soma + i.valor, 0);
 
   return (
     <main>
-      <h1>Lançamentos manuais</h1>
+      <h1>Lançamentos</h1>
       <AvisoFechamento situacao={situacao} />
 
       <div className="filtros">
-        <label>
-          Conta:{" "}
-          <select value={conta} onChange={(e) => setConta(e.target.value)}>
-            <option value="">Selecione...</option>
-            {listas.contas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.descricao}
-              </option>
-            ))}
-          </select>
-        </label>
         <label>
           Mês:{" "}
           <input
             type="month"
             value={mes}
-            onChange={(e) => trocarMes(e.target.value)}
+            onChange={(e) => e.target.value && setMes(e.target.value)}
           />
         </label>
+        <label>
+          Conta:{" "}
+          <Selecao
+            valor={filtroConta}
+            aoMudar={setFiltroConta}
+            lista={listas.contas}
+            vazio="Todas"
+          />
+        </label>
+        <label>
+          Responsável:{" "}
+          <Selecao
+            valor={filtroResp}
+            aoMudar={setFiltroResp}
+            lista={listas.responsaveis}
+            vazio="Todos"
+          />
+        </label>
+        <label>
+          Natureza:{" "}
+          <select
+            value={filtroNatureza}
+            onChange={(e) => setFiltroNatureza(e.target.value)}
+          >
+            <option value="">Todas</option>
+            <option value="I">Importado</option>
+            <option value="P">Previsão</option>
+            <option value="M">Manual</option>
+          </select>
+        </label>
+        <input
+          placeholder="Buscar pelo nome"
+          value={filtroTexto}
+          onChange={(e) => setFiltroTexto(e.target.value)}
+        />
         <button onClick={atualizarListas}>Atualizar listas</button>
+        <button
+          className="primario"
+          style={{ marginLeft: "auto" }}
+          onClick={abrirNovo}
+        >
+          + Novo lançamento
+        </button>
       </div>
 
       {mensagem && (
@@ -297,213 +489,136 @@ export default function Lancamentos() {
         </p>
       )}
 
-      {conta !== "" && mes !== "" && (
-        <>
-          <h3>Novo lançamento</h3>
-          <div className="filtros">
-            <SelecaoNatureza
-              valor={novo.natureza}
-              aoMudar={(v) => setNovo({ ...novo, natureza: v })}
-            />
-            <input
-              type="date"
-              value={novo.data}
-              onChange={(e) => setNovo({ ...novo, data: e.target.value })}
-            />
-            <input
-              placeholder="Descrição"
-              value={novo.descricao}
-              onChange={(e) => setNovo({ ...novo, descricao: e.target.value })}
-            />
-            <select
-              value={novo.tipo}
-              onChange={(e) => setNovo({ ...novo, tipo: e.target.value })}
-            >
-              <option value="D">Débito</option>
-              <option value="C">Crédito</option>
-            </select>
-            <input
-              placeholder="Valor (ex.: 68,84)"
-              inputMode="decimal"
-              value={novo.valor}
-              onChange={(e) => setNovo({ ...novo, valor: e.target.value })}
-            />
-            <Selecao
-              valor={novo.origem}
-              aoMudar={(v) => setNovo({ ...novo, origem: v })}
-              lista={listas.origens}
-            />
-            <Selecao
-              valor={novo.responsavel}
-              aoMudar={(v) => setNovo({ ...novo, responsavel: v })}
-              lista={listas.responsaveis}
-            />
-            <button className="primario" onClick={incluir} disabled={ocupado}>
-              Incluir
+      <p className="suave">
+        {carregando
+          ? "Carregando..."
+          : `${visiveis.length} de ${itens.length} lançamentos em ${formatarMes(mes)} · Créditos ${moeda(somar(visiveis, "C"))} · Débitos ${moeda(somar(visiveis, "D"))}`}
+      </p>
+
+      {selecionados.length > 0 && (
+        <div className="barra-selecao">
+          <span>
+            <strong>{selecionados.length}</strong> selecionados · Créditos{" "}
+            {moeda(somar(selecionados, "C"))} · Débitos{" "}
+            {moeda(somar(selecionados, "D"))}
+          </span>
+          <span style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => setMarcados(new Set())} disabled={ocupado}>
+              Limpar seleção
             </button>
-          </div>
-          {novo.natureza === "M" && (
-            <p style={{ color: "var(--alerta)", marginTop: 0 }}>
-              Movimento manual altera o saldo da conta imediatamente.
-            </p>
-          )}
+            <button
+              className="perigo"
+              onClick={() => excluirLista(selecionados)}
+              disabled={ocupado}
+            >
+              Excluir selecionados ({selecionados.length})
+            </button>
+          </span>
+        </div>
+      )}
 
-          <p>
-            {itens.length} lançamentos em {formatarMes(mes)}
-          </p>
-          <p>
-            Previsões: créditos {moeda(somar("P", "C"))} · débitos{" "}
-            {moeda(somar("P", "D"))}
-          </p>
-          <p>
-            Movimentos manuais: créditos {moeda(somar("M", "C"))} · débitos{" "}
-            {moeda(somar("M", "D"))}
-          </p>
-
-          <table>
-            <thead>
-              <tr>
-                <th>Natureza</th>
-                <th>Data</th>
-                <th>Descrição</th>
-                <th>Tipo</th>
-                <th>Valor</th>
-                <th>Origem</th>
-                <th>Responsável</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {itens.map((item) => {
-                const emEdicao = editando?.id === item.id;
-                const travado =
-                  item.natureza === "M" &&
-                  Boolean(bloqueio(item.data.slice(0, 7)));
-                return (
-                  <tr key={item.id}>
-                    {emEdicao ? (
-                      <>
-                        <td>
-                          <SelecaoNatureza
-                            valor={editando.natureza}
-                            aoMudar={(v) =>
-                              setEditando({ ...editando, natureza: v })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="date"
-                            value={editando.data}
-                            onChange={(e) =>
-                              setEditando({ ...editando, data: e.target.value })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <input
-                            value={editando.descricao}
-                            onChange={(e) =>
-                              setEditando({
-                                ...editando,
-                                descricao: e.target.value,
-                              })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <select
-                            value={editando.tipo}
-                            onChange={(e) =>
-                              setEditando({ ...editando, tipo: e.target.value })
-                            }
-                          >
-                            <option value="D">Débito</option>
-                            <option value="C">Crédito</option>
-                          </select>
-                        </td>
-                        <td>
-                          <input
-                            inputMode="decimal"
-                            value={editando.valor}
-                            onChange={(e) =>
-                              setEditando({
-                                ...editando,
-                                valor: e.target.value,
-                              })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Selecao
-                            valor={editando.origem}
-                            aoMudar={(v) =>
-                              setEditando({ ...editando, origem: v })
-                            }
-                            lista={listas.origens}
-                          />
-                        </td>
-                        <td>
-                          <Selecao
-                            valor={editando.responsavel}
-                            aoMudar={(v) =>
-                              setEditando({ ...editando, responsavel: v })
-                            }
-                            lista={listas.responsaveis}
-                          />
-                        </td>
-                        <td className="acoes">
-                          <button
-                            className="primario"
-                            onClick={() => salvar(item)}
-                            disabled={ocupado}
-                          >
-                            Salvar
-                          </button>
-                          <button
-                            onClick={() => setEditando(null)}
-                            disabled={ocupado}
-                          >
-                            Cancelar
-                          </button>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td>{rotuloNatureza(item.natureza)}</td>
-                        <td>{item.data}</td>
-                        <td>{item.descricao}</td>
-                        <td>{rotuloTipo(item.tipo)}</td>
-                        <td style={{ textAlign: "right" }}>
-                          {moeda(item.valor)}
-                        </td>
-                        <td>{nomeDe(listas.origens, item.origem)}</td>
-                        <td>{nomeDe(listas.responsaveis, item.responsavel)}</td>
-                        <td className="acoes">
-                          <button
-                            onClick={() => iniciarEdicao(item)}
-                            disabled={ocupado || travado}
-                            title={travado ? "Mês encerrado" : ""}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            className="perigo"
-                            onClick={() => excluir(item)}
-                            disabled={ocupado || travado}
-                            title={travado ? "Mês encerrado" : ""}
-                          >
-                            Excluir
-                          </button>
-                        </td>
-                      </>
+      <div className="rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th style={{ width: 36 }}>
+                <input
+                  type="checkbox"
+                  checked={todosMarcados}
+                  onChange={alternarTodos}
+                  disabled={selecionaveis.length === 0 || ocupado}
+                  title="Selecionar todos os que aparecem"
+                  aria-label="Selecionar todos"
+                />
+              </th>
+              <th>Natureza</th>
+              <th>Data</th>
+              <th>Nome</th>
+              <th>Conta</th>
+              <th>Tipo</th>
+              <th style={{ textAlign: "right" }}>Valor</th>
+              <th>Origem</th>
+              <th>Responsável</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {visiveis.map((item) => {
+              const bloqueada = travado(item);
+              return (
+                <tr
+                  key={item.id}
+                  style={
+                    marcados.has(item.id)
+                      ? { background: "var(--fundo-neutro)" }
+                      : undefined
+                  }
+                >
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={marcados.has(item.id)}
+                      onChange={() => alternar(item.id)}
+                      disabled={bloqueada || ocupado}
+                      title={bloqueada ? "Mês encerrado" : ""}
+                      aria-label={`Selecionar ${item.descricao}`}
+                    />
+                  </td>
+                  <td>
+                    <span className={`etiqueta ${item.natureza}`}>
+                      {ROTULO_NATUREZA[item.natureza]}
+                    </span>
+                  </td>
+                  <td>{item.data}</td>
+                  <td>{item.descricao}</td>
+                  <td>{nomeDe(listas.contas, item.conta)}</td>
+                  <td>{rotuloTipo(item.tipo)}</td>
+                  <td style={{ textAlign: "right" }}>{moeda(item.valor)}</td>
+                  <td>{nomeDe(listas.origens, item.origem)}</td>
+                  <td>{nomeDe(listas.responsaveis, item.responsavel)}</td>
+                  <td className="acoes">
+                    {item.natureza !== "I" && (
+                      <button
+                        onClick={() => abrirEdicao(item)}
+                        disabled={ocupado || bloqueada}
+                        title={bloqueada ? "Mês encerrado" : ""}
+                      >
+                        Editar
+                      </button>
                     )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </>
+                    <button
+                      className="perigo"
+                      onClick={() => excluirLista([item])}
+                      disabled={ocupado || bloqueada}
+                      title={bloqueada ? "Mês encerrado" : ""}
+                    >
+                      Excluir
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            {!carregando && visiveis.length === 0 && (
+              <tr>
+                <td colSpan={10} className="suave">
+                  Nenhum lançamento encontrado.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {modal && (
+        <Modal
+          form={modal}
+          setForm={setModal}
+          listas={listas}
+          aoSalvar={salvarModal}
+          aoFechar={() => !ocupado && setModal(null)}
+          ocupado={ocupado}
+          erro={erroModal}
+        />
       )}
     </main>
   );
