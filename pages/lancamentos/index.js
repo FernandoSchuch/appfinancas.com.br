@@ -21,6 +21,19 @@ const mesAtual = () => {
 const rotuloTipo = (tipo) => (tipo === "C" ? "Crédito" : "Débito");
 const ROTULO_NATUREZA = { I: "Importado", P: "Previsão", M: "Manual" };
 
+// soma meses a uma data AAAA-MM-DD, ajustando ao último dia do mês quando
+// preciso (31/01 + 1 mês = 28/02), como faz o servidor
+function somarMeses(data, n) {
+  const [ano, mes, dia] = data.split("-").map(Number);
+  const total = ano * 12 + (mes - 1) + n;
+  const novoAno = Math.floor(total / 12);
+  const novoMes = (total % 12) + 1;
+  const ultimo = new Date(novoAno, novoMes, 0).getDate();
+  return `${novoAno}-${String(novoMes).padStart(2, "0")}-${String(Math.min(dia, ultimo)).padStart(2, "0")}`;
+}
+
+const formatarData = (data) => data.split("-").reverse().join("/");
+
 const ordenar = (lista) =>
   [...lista].sort(
     (a, b) =>
@@ -38,6 +51,7 @@ const formularioVazio = (mes, conta) => ({
   origem: "",
   responsavel: "",
   natureza: "P",
+  parcelas: "1",
 });
 
 async function chamar(url, metodo, corpo) {
@@ -74,7 +88,25 @@ function validarLocal(f) {
     return "Informe um valor maior que zero";
   if (f.origem === "") return "Informe a origem";
   if (f.responsavel === "") return "Informe o responsável";
+  if (f.id === null && f.natureza === "P") {
+    const parcelas = Number(f.parcelas);
+    if (!Number.isInteger(parcelas) || parcelas < 1 || parcelas > 60)
+      return "Parcelas deve ser de 1 a 60";
+  }
   return null;
+}
+
+// texto da prévia das parcelas na janela
+function resumoParcelas(form) {
+  const parcelas = Number(form.parcelas);
+  if (!Number.isInteger(parcelas) || parcelas < 2 || parcelas > 60)
+    return "Uma única previsão.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(form.data)) return "";
+  const valor = converterValor(form.valor);
+  const total = Number.isFinite(valor)
+    ? ` · total ${moeda(valor * parcelas)}`
+    : "";
+  return `${parcelas} previsões, de ${formatarData(form.data)} até ${formatarData(somarMeses(form.data, parcelas - 1))}${total}`;
 }
 
 // janela para criar e alterar lançamentos (previsão ou movimento manual)
@@ -174,6 +206,24 @@ function Modal({ form, setForm, listas, aoSalvar, aoFechar, ocupado, erro }) {
             />
           </label>
         </div>
+
+        {!editando && form.natureza === "P" && (
+          <div className="form-grade" style={{ marginTop: 12 }}>
+            <label>
+              Parcelas (repete todo mês)
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={form.parcelas}
+                onChange={(e) => mudar("parcelas")(e.target.value)}
+              />
+            </label>
+            <span className="suave" style={{ alignSelf: "end", fontSize: 13 }}>
+              {resumoParcelas(form)}
+            </span>
+          </div>
+        )}
 
         {form.natureza === "M" && (
           <p className="msg alerta">
@@ -400,6 +450,9 @@ export default function Lancamentos() {
       responsavel: Number(modal.responsavel),
       natureza: modal.natureza,
     };
+    if (modal.id === null && modal.natureza === "P") {
+      corpo.parcelas = Number(modal.parcelas);
+    }
 
     setOcupado(true);
     setErroModal(null);
@@ -413,7 +466,11 @@ export default function Lancamentos() {
       setMensagem({
         tipo: "ok",
         texto:
-          modal.id === null ? "Lançamento incluído" : "Lançamento alterado",
+          modal.id === null
+            ? salvo.criados > 1
+              ? `${salvo.criados} previsões incluídas (parcelas)`
+              : "Lançamento incluído"
+            : "Lançamento alterado",
       });
       if (mesSalvo !== mes) setMes(mesSalvo);
       else await recarregar();

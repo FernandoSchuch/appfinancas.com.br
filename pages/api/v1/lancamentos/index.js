@@ -49,14 +49,42 @@ async function lancamentos(request, response) {
       return response.status(400).json({ error: erro });
     }
 
+    // parcelas: repete a previsão mês a mês (compras parceladas). Só vale para
+    // previsão, porque movimento manual altera o saldo na hora.
+    const parcelas = request.body.parcelas ?? 1;
+    if (!Number.isInteger(parcelas) || parcelas < 1 || parcelas > 60) {
+      return response
+        .status(400)
+        .json({ error: "Parcelas deve ser de 1 a 60" });
+    }
+    if (parcelas > 1 && dados.natureza !== "P") {
+      return response
+        .status(400)
+        .json({ error: "Só previsões podem ser repetidas em parcelas" });
+    }
+    if (parcelas > 1 && dados.descricao.length > 490) {
+      return response
+        .status(400)
+        .json({ error: "Descrição muito longa para numerar as parcelas" });
+    }
+
     try {
+      // um único comando: ou entram todas as parcelas, ou nenhuma. A data de
+      // cada parcela soma N meses à data original (31/01 + 1 mês = 28/02)
       const result = await database.query({
         text: `
           INSERT INTO movimentos
             (mov_data, mov_valor, mov_descricao, mov_tipo, ori_origem, res_responsavel, con_conta, mov_natureza)
-          SELECT $1::date, $2::numeric, $3::text, $4::text, $5::int, $6::int, c.con_conta, $8::text
+          SELECT ($1::date + g.n * interval '1 month')::date,
+                 $2::numeric,
+                 CASE WHEN $9::int > 1
+                      THEN $3::text || ' (' || (g.n + 1) || '/' || $9::int || ')'
+                      ELSE $3::text END,
+                 $4::text, $5::int, $6::int, c.con_conta, $8::text
           FROM contas_bancarias c
+          CROSS JOIN generate_series(0, $9::int - 1) AS g(n)
           WHERE c.con_conta = $7::numeric
+          ORDER BY g.n
           RETURNING ${RETORNO}
         `,
         values: [
@@ -68,13 +96,16 @@ async function lancamentos(request, response) {
           dados.responsavel,
           dados.conta,
           dados.natureza,
+          parcelas,
         ],
       });
 
       if (result.rowCount === 0) {
         return response.status(400).json({ error: "Conta inexistente" });
       }
-      return response.status(201).json(result.rows[0]);
+      return response
+        .status(201)
+        .json({ ...result.rows[0], criados: result.rowCount });
     } catch (error) {
       return tratarErroBanco(error, response);
     }
