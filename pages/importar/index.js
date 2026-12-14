@@ -367,7 +367,7 @@ export default function Importar() {
   }
 
   return (
-    <main>
+    <main className="larga">
       <h1>Importar CSV</h1>
       <AvisoFechamento situacao={situacao} />
 
@@ -512,9 +512,19 @@ export default function Importar() {
             </p>
           )}
 
-          <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
-            <div style={{ overflowX: "auto" }}>
-              <table>
+          <div className="importacao">
+            <div style={{ minWidth: 0 }}>
+              <table className="tabela-importacao">
+                <colgroup>
+                  <col style={{ width: 40 }} />
+                  <col style={{ width: 96 }} />
+                  <col />
+                  <col style={{ width: 60 }} />
+                  <col style={{ width: 104 }} />
+                  <col style={{ width: "19%" }} />
+                  <col style={{ width: "13%" }} />
+                  <col style={{ width: "13%" }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>#</th>
@@ -607,15 +617,7 @@ export default function Importar() {
             </div>
 
             {previsoes.length > 0 && (
-              <aside
-                className="card"
-                style={{
-                  minWidth: 300,
-                  maxWidth: 360,
-                  position: "sticky",
-                  top: 72,
-                }}
-              >
+              <aside className="card painel-previsoes">
                 <h3 style={{ marginTop: 0 }}>
                   Previsões de {formatarMes(mes)}
                 </h3>
