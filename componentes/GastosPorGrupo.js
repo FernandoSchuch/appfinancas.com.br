@@ -141,9 +141,7 @@ export default function GastosPorGrupo({
         mês
       </h2>
 
-      <div
-        style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 12 }}
-      >
+      <div className="filtros">
         <label>
           Agrupar por:{" "}
           <select value={agrupar} onChange={(e) => setAgrupar(e.target.value)}>
@@ -168,10 +166,10 @@ export default function GastosPorGrupo({
         </label>
       </div>
 
-      {erro && <p style={{ color: "var(--erro)" }}>{erro}</p>}
+      {erro && <p className="msg erro">{erro}</p>}
 
       {dados && dados.grupos.length === 0 && (
-        <p style={{ color: "var(--texto-suave)" }}>
+        <p className="suave">
           Nenhum movimento neste período com as contas e filtros escolhidos.
         </p>
       )}
@@ -179,7 +177,7 @@ export default function GastosPorGrupo({
       {dados && grupos.length > 0 && (
         <>
           {montado && (
-            <div style={{ width: "100%", height: 340 }}>
+            <div className="card" style={{ width: "100%", height: 360 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={linhasGrafico}>
                   <CartesianGrid strokeDasharray="3 3" />
@@ -201,9 +199,9 @@ export default function GastosPorGrupo({
           )}
 
           <div style={{ overflowX: "auto", marginTop: 16 }}>
-            <table cellPadding={8} style={{ borderCollapse: "collapse" }}>
+            <table>
               <thead>
-                <tr style={{ textAlign: "left" }}>
+                <tr>
                   <th>{rotuloGrupo}</th>
                   {dados.meses.map((mes) => (
                     <th key={mes} style={{ textAlign: "right" }}>
@@ -215,10 +213,7 @@ export default function GastosPorGrupo({
               </thead>
               <tbody>
                 {grupos.map((g) => (
-                  <tr
-                    key={g.nome}
-                    style={{ borderTop: "1px solid var(--borda)" }}
-                  >
+                  <tr key={g.nome}>
                     <td>{g.nome}</td>
                     {g.valores.map((v, i) => (
                       <td key={i} style={{ textAlign: "right" }}>

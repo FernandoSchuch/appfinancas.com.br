@@ -367,22 +367,11 @@ export default function Importar() {
   }
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <p>
-        <Link href="/">← Voltar ao menu</Link>
-      </p>
+    <main>
       <h1>Importar CSV</h1>
       <AvisoFechamento situacao={situacao} />
 
-      <div
-        style={{
-          display: "flex",
-          gap: 16,
-          alignItems: "center",
-          flexWrap: "wrap",
-          marginBottom: 16,
-        }}
-      >
+      <div className="filtros">
         <label>
           Conta bancária:{" "}
           <select value={conta} onChange={(e) => trocarConta(e.target.value)}>
@@ -425,25 +414,21 @@ export default function Importar() {
       </div>
 
       {conta !== "" && formatoId === "" && (
-        <p style={{ color: "var(--alerta)" }}>
+        <p className="msg alerta">
           Esta conta não tem formato padrão. Escolha o formato do arquivo ou
           associe um à conta em <Link href="/cadastros">Cadastros</Link>.
         </p>
       )}
 
       {mensagem && (
-        <p
-          style={{
-            color: mensagem.tipo === "ok" ? "var(--ok)" : "var(--erro)",
-          }}
-        >
+        <p className={`msg ${mensagem.tipo === "ok" ? "ok" : "erro"}`}>
           {mensagem.texto}
         </p>
       )}
 
       {erros.length > 0 && (
         <>
-          <ul style={{ color: "var(--erro)" }}>
+          <ul className="msg erro" style={{ paddingLeft: 32 }}>
             {erros.slice(0, 10).map((e) => (
               <li key={e}>{e}</li>
             ))}
@@ -451,7 +436,7 @@ export default function Importar() {
               <li>... e mais {erros.length - 10} problemas</li>
             )}
           </ul>
-          <p style={{ color: "var(--texto-suave)" }}>
+          <p className="suave">
             O arquivo não bate com o formato "{formatoSelecionado?.nome}".
             Escolha outro formato ou ajuste este em{" "}
             <Link href="/formatos">Formatos de importação</Link>.
@@ -460,16 +445,7 @@ export default function Importar() {
       )}
 
       {pendente && (
-        <div
-          style={{
-            border: "1px solid var(--borda)",
-            background: "var(--card)",
-            borderRadius: 8,
-            padding: 16,
-            marginBottom: 16,
-            maxWidth: 640,
-          }}
-        >
+        <div className="card" style={{ marginBottom: 16, maxWidth: 640 }}>
           <p style={{ marginTop: 0 }}>
             O arquivo tem movimentos de mais de um mês. Qual mês você quer
             importar agora? Os movimentos dos outros meses ficam de fora desta
@@ -496,7 +472,7 @@ export default function Importar() {
       )}
 
       {ignoradas.length > 0 && (
-        <div style={{ color: "var(--alerta)" }}>
+        <div className="msg alerta">
           <p>Linhas ignoradas (não serão importadas):</p>
           <ul>
             {ignoradas.map((i) => (
@@ -519,14 +495,14 @@ export default function Importar() {
           </p>
 
           {existentesTotal > 0 && (
-            <p style={{ color: "var(--alerta)" }}>
+            <p className="msg alerta">
               Já existem {existentesTotal} movimentos dessa conta neste mês. Ao
               aplicar, eles serão apagados e substituídos pelos desta tabela.
             </p>
           )}
 
           {previsoes.length > 0 && (
-            <p style={{ color: "var(--alerta)" }}>
+            <p className="msg alerta">
               {previsoes.length}{" "}
               {previsoes.length === 1 ? "previsão" : "previsões"} em{" "}
               {formatarMes(mes)} nesta conta. {substituidas} associada
@@ -538,9 +514,9 @@ export default function Importar() {
 
           <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
             <div style={{ overflowX: "auto" }}>
-              <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+              <table>
                 <thead>
-                  <tr style={{ textAlign: "left" }}>
+                  <tr>
                     <th>#</th>
                     <th>Data</th>
                     <th>Descrição</th>
@@ -632,14 +608,12 @@ export default function Importar() {
 
             {previsoes.length > 0 && (
               <aside
+                className="card"
                 style={{
                   minWidth: 300,
                   maxWidth: 360,
                   position: "sticky",
-                  top: 12,
-                  border: "1px solid var(--borda)",
-                  borderRadius: 8,
-                  padding: 12,
+                  top: 72,
                 }}
               >
                 <h3 style={{ marginTop: 0 }}>
@@ -680,6 +654,7 @@ export default function Importar() {
           </div>
 
           <button
+            className="primario"
             style={{ marginTop: 16 }}
             disabled={!tudoClassificado || enviando}
             onClick={aplicar}

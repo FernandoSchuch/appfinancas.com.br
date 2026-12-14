@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import useSituacaoFechamento from "componentes/useSituacaoFechamento.js";
 import AvisoFechamento from "componentes/AvisoFechamento.js";
 
@@ -265,21 +264,11 @@ export default function Lancamentos() {
       .reduce((soma, i) => soma + i.valor, 0);
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <p>
-        <Link href="/">← Voltar ao menu</Link>
-      </p>
+    <main>
       <h1>Lançamentos manuais</h1>
       <AvisoFechamento situacao={situacao} />
 
-      <div
-        style={{
-          display: "flex",
-          gap: 16,
-          alignItems: "center",
-          marginBottom: 16,
-        }}
-      >
+      <div className="filtros">
         <label>
           Conta:{" "}
           <select value={conta} onChange={(e) => setConta(e.target.value)}>
@@ -303,11 +292,7 @@ export default function Lancamentos() {
       </div>
 
       {mensagem && (
-        <p
-          style={{
-            color: mensagem.tipo === "ok" ? "var(--ok)" : "var(--erro)",
-          }}
-        >
+        <p className={`msg ${mensagem.tipo === "ok" ? "ok" : "erro"}`}>
           {mensagem.texto}
         </p>
       )}
@@ -315,14 +300,7 @@ export default function Lancamentos() {
       {conta !== "" && mes !== "" && (
         <>
           <h3>Novo lançamento</h3>
-          <div
-            style={{
-              display: "flex",
-              gap: 8,
-              flexWrap: "wrap",
-              marginBottom: 8,
-            }}
-          >
+          <div className="filtros">
             <SelecaoNatureza
               valor={novo.natureza}
               aoMudar={(v) => setNovo({ ...novo, natureza: v })}
@@ -360,7 +338,7 @@ export default function Lancamentos() {
               aoMudar={(v) => setNovo({ ...novo, responsavel: v })}
               lista={listas.responsaveis}
             />
-            <button onClick={incluir} disabled={ocupado}>
+            <button className="primario" onClick={incluir} disabled={ocupado}>
               Incluir
             </button>
           </div>
@@ -382,9 +360,9 @@ export default function Lancamentos() {
             {moeda(somar("M", "D"))}
           </p>
 
-          <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+          <table>
             <thead>
-              <tr style={{ textAlign: "left" }}>
+              <tr>
                 <th>Natureza</th>
                 <th>Data</th>
                 <th>Descrição</th>
@@ -402,10 +380,7 @@ export default function Lancamentos() {
                   item.natureza === "M" &&
                   Boolean(bloqueio(item.data.slice(0, 7)));
                 return (
-                  <tr
-                    key={item.id}
-                    style={{ borderTop: "1px solid var(--borda)" }}
-                  >
+                  <tr key={item.id}>
                     {emEdicao ? (
                       <>
                         <td>
@@ -477,8 +452,9 @@ export default function Lancamentos() {
                             lista={listas.responsaveis}
                           />
                         </td>
-                        <td style={{ display: "flex", gap: 8 }}>
+                        <td className="acoes">
                           <button
+                            className="primario"
                             onClick={() => salvar(item)}
                             disabled={ocupado}
                           >
@@ -503,7 +479,7 @@ export default function Lancamentos() {
                         </td>
                         <td>{nomeDe(listas.origens, item.origem)}</td>
                         <td>{nomeDe(listas.responsaveis, item.responsavel)}</td>
-                        <td style={{ display: "flex", gap: 8 }}>
+                        <td className="acoes">
                           <button
                             onClick={() => iniciarEdicao(item)}
                             disabled={ocupado || travado}
@@ -512,6 +488,7 @@ export default function Lancamentos() {
                             Editar
                           </button>
                           <button
+                            className="perigo"
                             onClick={() => excluir(item)}
                             disabled={ocupado || travado}
                             title={travado ? "Mês encerrado" : ""}

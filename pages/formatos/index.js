@@ -172,7 +172,9 @@ function SelecaoColuna({ valor, aoMudar, colunas }) {
 function Campo({ rotulo, children }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <span style={{ fontSize: 13, color: "#555" }}>{rotulo}</span>
+      <span style={{ fontSize: 13, color: "var(--texto-suave)" }}>
+        {rotulo}
+      </span>
       {children}
     </div>
   );
@@ -323,10 +325,7 @@ export default function Formatos() {
       : f.colValor;
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <p>
-        <Link href="/">← Voltar ao menu</Link>
-      </p>
+    <main>
       <h1>Formatos de importação</h1>
       <p style={{ maxWidth: 720 }}>
         Cada formato descreve como ler o CSV de um banco ou cartão. Escolha um
@@ -336,21 +335,20 @@ export default function Formatos() {
       </p>
 
       {mensagem && (
-        <p style={{ color: mensagem.tipo === "ok" ? "green" : "crimson" }}>
+        <p className={`msg ${mensagem.tipo === "ok" ? "ok" : "erro"}`}>
           {mensagem.texto}
         </p>
       )}
 
       {!editor && (
         <>
-          <button onClick={novo}>Novo formato</button>
+          <button className="primario" onClick={novo}>
+            Novo formato
+          </button>
 
-          <table
-            cellPadding={6}
-            style={{ borderCollapse: "collapse", marginTop: 16 }}
-          >
+          <table style={{ marginTop: 16 }}>
             <thead>
-              <tr style={{ textAlign: "left" }}>
+              <tr>
                 <th>Nome</th>
                 <th>Cabeçalho</th>
                 <th>Data</th>
@@ -362,18 +360,22 @@ export default function Formatos() {
             </thead>
             <tbody>
               {formatos.map((f) => (
-                <tr key={f.id} style={{ borderTop: "1px solid #ccc" }}>
+                <tr key={f.id}>
                   <td>{f.nome}</td>
                   <td>{f.cabecalho ? "Sim" : "Não"}</td>
                   <td>{f.colData}</td>
                   <td>{f.colDescricao}</td>
                   <td>{descricaoValor(f)}</td>
                   <td>{f.formatoData}</td>
-                  <td style={{ display: "flex", gap: 8 }}>
+                  <td className="acoes">
                     <button onClick={() => editar(f)} disabled={ocupado}>
                       Editar
                     </button>
-                    <button onClick={() => excluir(f)} disabled={ocupado}>
+                    <button
+                      className="perigo"
+                      onClick={() => excluir(f)}
+                      disabled={ocupado}
+                    >
                       Excluir
                     </button>
                   </td>
@@ -398,7 +400,7 @@ export default function Formatos() {
               />
             </label>
             {amostra && (
-              <span style={{ marginLeft: 12, color: "#555" }}>
+              <span className="suave" style={{ marginLeft: 12 }}>
                 {amostra.nomeArquivo}
                 {decodificada &&
                   ` · codificação lida: ${decodificada.codificacaoUsada}`}
@@ -406,14 +408,7 @@ export default function Formatos() {
             )}
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              gap: 16,
-              flexWrap: "wrap",
-              marginBottom: 16,
-            }}
-          >
+          <div className="filtros">
             <Campo rotulo="Nome do formato">
               <input
                 value={editor.nome}
@@ -480,19 +475,12 @@ export default function Formatos() {
           </div>
 
           {!editor.cabecalho && (
-            <p style={{ color: "#996600" }}>
+            <p className="msg alerta">
               Sem cabeçalho, as colunas são indicadas pelo número (1, 2, 3...).
             </p>
           )}
 
-          <div
-            style={{
-              display: "flex",
-              gap: 16,
-              flexWrap: "wrap",
-              marginBottom: 16,
-            }}
-          >
+          <div className="filtros">
             <Campo rotulo="Coluna da data">
               <SelecaoColuna
                 valor={editor.colData}
@@ -521,14 +509,7 @@ export default function Formatos() {
             </Campo>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              gap: 16,
-              flexWrap: "wrap",
-              marginBottom: 16,
-            }}
-          >
+          <div className="filtros">
             <Campo rotulo="Valores">
               <select
                 value={editor.valorModo}
@@ -593,6 +574,7 @@ export default function Formatos() {
 
           <div style={{ display: "flex", gap: 8, margin: "16px 0" }}>
             <button
+              className="primario"
               onClick={salvar}
               disabled={ocupado || editor.nome.trim() === ""}
             >
@@ -616,7 +598,7 @@ export default function Formatos() {
                   ` · mês ${previa.mes.slice(5)}/${previa.mes.slice(0, 4)}`}
               </p>
               {previa.erros.length > 0 && (
-                <ul style={{ color: "crimson" }}>
+                <ul className="msg erro" style={{ paddingLeft: 32 }}>
                   {previa.erros.slice(0, 5).map((e) => (
                     <li key={e}>{e}</li>
                   ))}
@@ -626,14 +608,14 @@ export default function Formatos() {
                 </ul>
               )}
               {previa.ignoradas.length > 0 && (
-                <p style={{ color: "#996600" }}>
+                <p className="msg alerta">
                   Ignoradas: {previa.ignoradas.slice(0, 3).join(" | ")}
                 </p>
               )}
               {previa.linhas.length > 0 && (
-                <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+                <table>
                   <thead>
-                    <tr style={{ textAlign: "left" }}>
+                    <tr>
                       <th>Data</th>
                       <th>Descrição</th>
                       <th>Valor (como no arquivo)</th>
@@ -641,7 +623,7 @@ export default function Formatos() {
                   </thead>
                   <tbody>
                     {previa.linhas.slice(0, 10).map((l, i) => (
-                      <tr key={i} style={{ borderTop: "1px solid #ccc" }}>
+                      <tr key={i}>
                         <td>{l.data}</td>
                         <td>
                           {l.descricao.length > 90

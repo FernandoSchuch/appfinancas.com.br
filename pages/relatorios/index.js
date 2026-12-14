@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import EvolucaoSaldo from "componentes/EvolucaoSaldo.js";
 import GastosPorGrupo from "componentes/GastosPorGrupo.js";
 import {
@@ -125,15 +124,10 @@ export default function Relatorios() {
   };
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <p>
-        <Link href="/">← Voltar ao menu</Link>
-      </p>
+    <main>
       <h1>Relatórios</h1>
 
-      <div
-        style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 16 }}
-      >
+      <div className="filtros">
         <label>
           Meses:{" "}
           <select
@@ -167,10 +161,10 @@ export default function Relatorios() {
         </label>
       </div>
 
-      <div style={{ marginBottom: 16 }}>
+      <div className="filtros">
         <strong>Contas:</strong>{" "}
         {contas.map((c) => (
-          <label key={c.id} style={{ marginRight: 16 }}>
+          <label key={c.id}>
             <input
               type="checkbox"
               checked={contasSel.includes(String(c.id))}
@@ -181,12 +175,12 @@ export default function Relatorios() {
         ))}
       </div>
 
-      {erro && <p style={{ color: "var(--erro)" }}>{erro}</p>}
+      {erro && <p className="msg erro">{erro}</p>}
 
       <h2>Créditos x débitos por mês</h2>
 
       {montado && serie.length > 0 && (
-        <div style={{ width: "100%", height: 320 }}>
+        <div className="card" style={{ width: "100%", height: 340 }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={serie}>
               <CartesianGrid strokeDasharray="3 3" />
@@ -204,12 +198,9 @@ export default function Relatorios() {
       {contasSel.length === 0 && <p>Selecione pelo menos uma conta.</p>}
 
       {serie.length > 0 && (
-        <table
-          cellPadding={8}
-          style={{ borderCollapse: "collapse", marginTop: 16 }}
-        >
+        <table style={{ marginTop: 16 }}>
           <thead>
-            <tr style={{ textAlign: "left" }}>
+            <tr>
               <th>Mês</th>
               <th>Créditos</th>
               <th>Débitos</th>
@@ -221,7 +212,7 @@ export default function Relatorios() {
             {[...serie].reverse().map((s) => {
               const sit = situacao(s.resultado);
               return (
-                <tr key={s.mes} style={{ borderTop: "1px solid var(--borda)" }}>
+                <tr key={s.mes}>
                   <td>{s.rotulo}</td>
                   <td style={{ textAlign: "right" }}>{moeda(s.creditos)}</td>
                   <td style={{ textAlign: "right" }}>{moeda(s.debitos)}</td>

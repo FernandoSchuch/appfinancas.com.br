@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
 const ABAS = [
   {
@@ -243,18 +242,15 @@ export default function Cadastros() {
   };
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <p>
-        <Link href="/">← Voltar ao menu</Link>
-      </p>
+    <main>
       <h1>Cadastros</h1>
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <div className="abas">
         {ABAS.map((a) => (
           <button
             key={a.tipo}
             onClick={() => setTipo(a.tipo)}
-            style={{ fontWeight: a.tipo === tipo ? "bold" : "normal" }}
+            className={a.tipo === tipo ? "ativa" : undefined}
           >
             {a.titulo}
           </button>
@@ -262,24 +258,12 @@ export default function Cadastros() {
       </div>
 
       {mensagem && (
-        <p
-          style={{
-            color: mensagem.tipo === "ok" ? "var(--ok)" : "var(--erro)",
-          }}
-        >
+        <p className={`msg ${mensagem.tipo === "ok" ? "ok" : "erro"}`}>
           {mensagem.texto}
         </p>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          gap: 12,
-          alignItems: "center",
-          flexWrap: "wrap",
-          marginBottom: 16,
-        }}
-      >
+      <div className="filtros">
         <input
           placeholder="Nome"
           maxLength={100}
@@ -296,14 +280,18 @@ export default function Cadastros() {
             listas={listas}
           />
         ))}
-        <button onClick={incluir} disabled={ocupado || novoNome.trim() === ""}>
+        <button
+          className="primario"
+          onClick={incluir}
+          disabled={ocupado || novoNome.trim() === ""}
+        >
           Incluir
         </button>
       </div>
 
-      <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+      <table>
         <thead>
-          <tr style={{ textAlign: "left" }}>
+          <tr>
             <th>Nome</th>
             {aba.extras.map((e) => (
               <th key={e.campo}>{e.coluna}</th>
@@ -315,7 +303,7 @@ export default function Cadastros() {
           {itens.map((item) => {
             const emEdicao = editando?.id === item.id;
             return (
-              <tr key={item.id} style={{ borderTop: "1px solid var(--borda)" }}>
+              <tr key={item.id}>
                 <td>
                   {emEdicao ? (
                     <input
@@ -346,10 +334,11 @@ export default function Cadastros() {
                     )}
                   </td>
                 ))}
-                <td style={{ display: "flex", gap: 8 }}>
+                <td className="acoes">
                   {emEdicao ? (
                     <>
                       <button
+                        className="primario"
                         onClick={() => salvar(item)}
                         disabled={ocupado || editando.nome.trim() === ""}
                       >
@@ -370,7 +359,11 @@ export default function Cadastros() {
                       >
                         Editar
                       </button>
-                      <button onClick={() => excluir(item)} disabled={ocupado}>
+                      <button
+                        className="perigo"
+                        onClick={() => excluir(item)}
+                        disabled={ocupado}
+                      >
                         Excluir
                       </button>
                     </>

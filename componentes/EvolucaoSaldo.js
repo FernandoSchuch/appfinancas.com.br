@@ -101,10 +101,10 @@ export default function EvolucaoSaldo({ meses, contasSel }) {
     <section>
       <h2>Evolução do saldo</h2>
 
-      {erro && <p style={{ color: "var(--erro)" }}>{erro}</p>}
+      {erro && <p className="msg erro">{erro}</p>}
 
       {dados && dados.meses.length === 0 && (
-        <p style={{ color: "var(--texto-suave)" }}>
+        <p className="suave">
           Nenhum mês encerrado ainda nas contas escolhidas. O gráfico aparece
           depois do primeiro encerramento, em Fechamento do mês.
         </p>
@@ -112,7 +112,7 @@ export default function EvolucaoSaldo({ meses, contasSel }) {
 
       {pontos.length > 0 && (
         <>
-          <div style={{ display: "flex", gap: 24, marginBottom: 12 }}>
+          <div className="filtros">
             <label>
               <input
                 type="checkbox"
@@ -132,7 +132,7 @@ export default function EvolucaoSaldo({ meses, contasSel }) {
           </div>
 
           {montado && (
-            <div style={{ width: "100%", height: 320 }}>
+            <div className="card" style={{ width: "100%", height: 340 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={pontos}>
                   <CartesianGrid strokeDasharray="3 3" />
@@ -164,12 +164,9 @@ export default function EvolucaoSaldo({ meses, contasSel }) {
             </div>
           )}
 
-          <table
-            cellPadding={8}
-            style={{ borderCollapse: "collapse", marginTop: 16 }}
-          >
+          <table style={{ marginTop: 16 }}>
             <thead>
-              <tr style={{ textAlign: "left" }}>
+              <tr>
                 <th>Mês</th>
                 {nomesContas.map((nome) => (
                   <th key={nome} style={{ textAlign: "right" }}>
@@ -187,10 +184,7 @@ export default function EvolucaoSaldo({ meses, contasSel }) {
                     ? Math.round((p.total - pontos[i - 1].total) * 100) / 100
                     : null;
                 return (
-                  <tr
-                    key={p.rotulo}
-                    style={{ borderTop: "1px solid var(--borda)" }}
-                  >
+                  <tr key={p.rotulo}>
                     <td>{p.rotulo}</td>
                     {nomesContas.map((nome) => (
                       <td key={nome} style={{ textAlign: "right" }}>

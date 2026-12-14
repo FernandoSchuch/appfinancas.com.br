@@ -107,18 +107,11 @@ export default function Fechamento() {
   }
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <p>
-        <Link href="/">← Voltar ao menu</Link>
-      </p>
+    <main>
       <h1>Fechamento do mês</h1>
 
       {mensagem && (
-        <p
-          style={{
-            color: mensagem.tipo === "ok" ? "var(--ok)" : "var(--erro)",
-          }}
-        >
+        <p className={`msg ${mensagem.tipo === "ok" ? "ok" : "erro"}`}>
           {mensagem.texto}
         </p>
       )}
@@ -155,18 +148,16 @@ export default function Fechamento() {
 
           {previa && (
             <>
-              {!previa.permitido && (
-                <p style={{ color: "var(--erro)" }}>{previa.motivo}</p>
-              )}
+              {!previa.permitido && <p className="msg erro">{previa.motivo}</p>}
               {previa.permitido && !previa.mesTerminado && (
-                <p style={{ color: "var(--alerta)" }}>
+                <p className="msg alerta">
                   O mês {formatarMes(previa.mes)} ainda não terminou. Você pode
                   encerrá-lo, mas movimentos com data nele deixam de ser
                   aceitos.
                 </p>
               )}
               {previa.previsoesAbertas > 0 && (
-                <p style={{ color: "var(--erro)" }}>
+                <p className="msg erro">
                   Há {previa.previsoesAbertas}{" "}
                   {previa.previsoesAbertas === 1 ? "previsão" : "previsões"} em
                   aberto até {formatarMes(previa.mes)}. Para encerrar, associe{" "}
@@ -182,9 +173,9 @@ export default function Fechamento() {
                 Saldo de cada conta no fim de{" "}
                 <strong>{formatarMes(previa.mes)}</strong>:
               </p>
-              <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+              <table>
                 <thead>
-                  <tr style={{ textAlign: "left" }}>
+                  <tr>
                     <th>Conta</th>
                     <th>Movimentos no mês</th>
                     <th style={{ textAlign: "right" }}>Saldo no fim do mês</th>
@@ -192,10 +183,7 @@ export default function Fechamento() {
                 </thead>
                 <tbody>
                   {previa.contas.map((c) => (
-                    <tr
-                      key={c.conta}
-                      style={{ borderTop: "1px solid var(--borda)" }}
-                    >
+                    <tr key={c.conta}>
                       <td>{c.descricao}</td>
                       <td style={{ textAlign: "right" }}>{c.movimentos}</td>
                       <td style={{ textAlign: "right" }}>{moeda(c.saldo)}</td>
@@ -215,6 +203,7 @@ export default function Fechamento() {
 
               <p>
                 <button
+                  className="primario"
                   onClick={encerrar}
                   disabled={
                     ocupado || !previa.permitido || previa.previsoesAbertas > 0
@@ -234,9 +223,9 @@ export default function Fechamento() {
                 Para alterar um mês anterior, reabra os encerramentos do mais
                 recente para trás, até chegar nele.
               </p>
-              <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+              <table>
                 <thead>
-                  <tr style={{ textAlign: "left" }}>
+                  <tr>
                     <th>Mês</th>
                     <th>Encerrado em</th>
                     <th style={{ textAlign: "right" }}>Total</th>
@@ -246,10 +235,7 @@ export default function Fechamento() {
                 </thead>
                 <tbody>
                   {dados.fechamentos.map((f, i) => (
-                    <tr
-                      key={f.mes}
-                      style={{ borderTop: "1px solid var(--borda)" }}
-                    >
+                    <tr key={f.mes}>
                       <td>{formatarMes(f.mes)}</td>
                       <td>{new Date(f.fechadoEm).toLocaleString("pt-BR")}</td>
                       <td style={{ textAlign: "right" }}>{moeda(f.total)}</td>
@@ -261,6 +247,7 @@ export default function Fechamento() {
                       <td>
                         {i === 0 && (
                           <button
+                            className="perigo"
                             onClick={() => reabrir(f.mes)}
                             disabled={ocupado}
                           >

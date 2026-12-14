@@ -69,11 +69,9 @@ async function formato(request, response) {
     values: [id],
   });
   if (emUso.rowCount > 0) {
-    return response
-      .status(409)
-      .json({
-        error: "Não é possível excluir: o formato está em uso por contas",
-      });
+    return response.status(409).json({
+      error: "Não é possível excluir: o formato está em uso por contas",
+    });
   }
 
   await database.query({

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
 function converterValor(texto) {
   const t = String(texto).replace(/\s/g, "");
@@ -234,10 +233,7 @@ export default function Recorrentes() {
   }
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <p>
-        <Link href="/">← Voltar ao menu</Link>
-      </p>
+    <main>
       <h1>Lançamentos recorrentes</h1>
       <p style={{ color: "var(--texto-suave)", maxWidth: 720 }}>
         Lista das despesas e receitas que viram previsão todo mês. Cada item só
@@ -245,11 +241,7 @@ export default function Recorrentes() {
       </p>
 
       {mensagem && (
-        <p
-          style={{
-            color: mensagem.tipo === "erro" ? "var(--erro)" : "var(--ok)",
-          }}
-        >
+        <p className={`msg ${mensagem.tipo === "ok" ? "ok" : "erro"}`}>
           {mensagem.texto}
         </p>
       )}
@@ -265,6 +257,7 @@ export default function Recorrentes() {
           />
         </label>{" "}
         <button
+          className="primario"
           onClick={lancarPendentes}
           disabled={ocupado || pendentes.length === 0}
         >
@@ -278,7 +271,7 @@ export default function Recorrentes() {
       )}
 
       <h2>{editandoId === null ? "Novo item" : "Alterar item"}</h2>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, maxWidth: 900 }}>
+      <div className="filtros">
         <input
           placeholder="Descrição"
           value={form.descricao}
@@ -332,7 +325,7 @@ export default function Recorrentes() {
           />{" "}
           Ativo
         </label>
-        <button onClick={salvar} disabled={ocupado}>
+        <button className="primario" onClick={salvar} disabled={ocupado}>
           {editandoId === null ? "Incluir" : "Salvar"}
         </button>
         {editandoId !== null && (
@@ -349,9 +342,9 @@ export default function Recorrentes() {
       {itens.length === 0 ? (
         <p>Nenhum item cadastrado.</p>
       ) : (
-        <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+        <table>
           <thead>
-            <tr style={{ textAlign: "left" }}>
+            <tr>
               <th>Descrição</th>
               <th>Tipo</th>
               <th style={{ textAlign: "right" }}>Valor</th>
@@ -391,7 +384,11 @@ export default function Recorrentes() {
                   <button onClick={() => editar(item)} disabled={ocupado}>
                     Editar
                   </button>{" "}
-                  <button onClick={() => excluir(item)} disabled={ocupado}>
+                  <button
+                    className="perigo"
+                    onClick={() => excluir(item)}
+                    disabled={ocupado}
+                  >
                     Excluir
                   </button>
                   {item.lancado && !item.previsaoExiste && (

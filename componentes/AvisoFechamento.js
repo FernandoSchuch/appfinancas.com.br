@@ -5,7 +5,7 @@ export default function AvisoFechamento({ situacao }) {
   if (!situacao || !situacao.ultimoFechado) return null;
 
   return (
-    <p style={{ color: "var(--texto-suave)" }}>
+    <p className="suave">
       Último mês encerrado:{" "}
       <strong>{formatarMes(situacao.ultimoFechado)}</strong>. Lançamentos a
       partir de {formatarMes(situacao.mesAberto)} estão liberados.{" "}
