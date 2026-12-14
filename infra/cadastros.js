@@ -29,7 +29,21 @@ export const CADASTROS = {
         tipo: "sn",
         erro: "Informe se a origem consta nos relatórios",
       },
+      {
+        coluna: "ori_categoria",
+        campo: "categoria",
+        tipo: "ref",
+        erro: "Categoria inválida",
+      },
     ],
+  },
+  categorias: {
+    tabela: "categorias",
+    id: "cat_categoria",
+    nome: "cat_descricao",
+    extras: [],
+    // movimentos não apontam direto para a categoria: o vínculo é pela origem
+    semVinculoMovimentos: true,
   },
   responsaveis: {
     tabela: "responsaveis",

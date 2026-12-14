@@ -30,7 +30,8 @@ function aplicarExistentes(linhas, existentes) {
 }
 
 // Um nome combina com o outro quando um contém o outro, sem diferenciar
-// maiúsculas. O nome mais curto precisa ter pelo menos 3 caracteres.
+// maiúsculas. O nome mais curto precisa ter pelo menos 3 caracteres. Só serve
+// para ordenar a lista de previsões: a associação é sempre escolhida à mão.
 function nomesCombinam(a, b) {
   const x = a.trim().toLowerCase();
   const y = b.trim().toLowerCase();
@@ -55,6 +56,17 @@ const rotuloTipo = (tipo) => (tipo === "C" ? "Crédito" : "Débito");
 
 const formatarMes = (mes) => `${mes.slice(5)}/${mes.slice(0, 4)}`;
 
+const formatarData = (data) => `${data.slice(8)}/${data.slice(5, 7)}`;
+
+// quanto mais parecida a previsão com a linha do arquivo, maior a pontuação
+function pontuacao(linha, previsao) {
+  let pontos = 0;
+  if (Math.abs(Math.abs(linha.valor) - previsao.valor) < 0.005) pontos += 2;
+  if (nomesCombinam(linha.descricao, previsao.descricao)) pontos += 2;
+  if (previsao.data === linha.data) pontos += 1;
+  return pontos;
+}
+
 export default function Importar() {
   const [listas, setListas] = useState({
     contas: [],
@@ -66,7 +78,6 @@ export default function Importar() {
   const [formatoId, setFormatoId] = useState("");
   const [linhas, setLinhas] = useState([]);
   const [previsoes, setPrevisoes] = useState([]);
-  const [dialogo, setDialogo] = useState(null);
   const [pendente, setPendente] = useState(null);
   const [mes, setMes] = useState("");
   const [existentesTotal, setExistentesTotal] = useState(0);
@@ -109,7 +120,6 @@ export default function Importar() {
   function limparImportacao() {
     setLinhas([]);
     setPrevisoes([]);
-    setDialogo(null);
     setPendente(null);
     setMes("");
     setExistentesTotal(0);
@@ -253,39 +263,43 @@ export default function Importar() {
   const usadas = new Set(
     linhas.map((l) => l.previsao).filter((id) => id !== null),
   );
-  const candidatasDe = (linha) =>
-    previsoes.filter(
-      (p) => !usadas.has(p.id) && nomesCombinam(linha.descricao, p.descricao),
-    );
 
-  function substituir(indice, previsao) {
+  // opções da lista de uma linha: a previsão dela e as ainda livres, das mais
+  // parecidas para as menos
+  const opcoesDe = (linha) =>
+    previsoes
+      .filter((p) => p.id === linha.previsao || !usadas.has(p.id))
+      .sort(
+        (a, b) =>
+          pontuacao(linha, b) - pontuacao(linha, a) ||
+          a.data.localeCompare(b.data),
+      );
+
+  function escolherPrevisao(indice, valor) {
+    const previsao = previsoes.find((p) => String(p.id) === valor) ?? null;
     setLinhas((atuais) =>
       atuais.map((l, i) =>
         i === indice
           ? {
               ...l,
-              previsao: previsao.id,
-              origem: l.origem === "" ? String(previsao.origem) : l.origem,
+              previsao: previsao ? previsao.id : null,
+              // só preenche o que estiver vazio
+              origem:
+                previsao && l.origem === ""
+                  ? String(previsao.origem)
+                  : l.origem,
               responsavel:
-                l.responsavel === ""
+                previsao && l.responsavel === ""
                   ? String(previsao.responsavel)
                   : l.responsavel,
             }
           : l,
       ),
     );
-    setDialogo(null);
   }
 
-  function desfazerSubstituicao(indice) {
-    const ok = window.confirm(
-      "Desfazer a substituição? A previsão voltará a ficar disponível e não será apagada.\n(A origem e o responsável já preenchidos continuam como estão.)",
-    );
-    if (!ok) return;
-    setLinhas((atuais) =>
-      atuais.map((l, i) => (i === indice ? { ...l, previsao: null } : l)),
-    );
-  }
+  const previsaoDe = (l) =>
+    l.previsao === null ? null : previsoes.find((p) => p.id === l.previsao);
 
   const classificada = (l) => l.origem !== "" && l.responsavel !== "";
   const tudoClassificado = linhas.length > 0 && linhas.every(classificada);
@@ -298,13 +312,9 @@ export default function Importar() {
   const totalCreditos = somar("C");
   const totalArquivo = linhas.reduce((soma, l) => soma + l.valor, 0);
 
-  const comAlerta = linhas.filter(
-    (l) => l.previsao === null && candidatasDe(l).length > 0,
-  ).length;
   const substituidas = linhas.filter((l) => l.previsao !== null).length;
 
   const nomeDe = (lista, id) => lista.find((i) => i.id === id)?.descricao ?? id;
-  const linhaDialogo = dialogo !== null ? linhas[dialogo] : null;
 
   async function aplicar() {
     if (existentesTotal > 0) {
@@ -515,97 +525,159 @@ export default function Importar() {
             </p>
           )}
 
-          {(comAlerta > 0 || substituidas > 0) && (
+          {previsoes.length > 0 && (
             <p style={{ color: "var(--alerta)" }}>
-              {comAlerta > 0 &&
-                `⚠️ ${comAlerta} linhas têm possível previsão correspondente (clique no ícone para decidir). `}
-              {substituidas > 0 &&
-                `✔ ${substituidas} previsões serão substituídas ao aplicar.`}
+              {previsoes.length}{" "}
+              {previsoes.length === 1 ? "previsão" : "previsões"} em{" "}
+              {formatarMes(mes)} nesta conta. {substituidas} associada
+              {substituidas === 1 ? "" : "s"} a movimentos (serão apagadas ao
+              aplicar), {previsoes.length - substituidas} livre
+              {previsoes.length - substituidas === 1 ? "" : "s"}.
             </p>
           )}
 
-          <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ textAlign: "left" }}>
-                <th>#</th>
-                <th>Data</th>
-                <th>Descrição</th>
-                <th>Tipo</th>
-                <th>Valor</th>
-                <th>Previsão</th>
-                <th>Origem</th>
-                <th>Responsável</th>
-              </tr>
-            </thead>
-            <tbody>
-              {linhas.map((l, i) => (
-                <tr
-                  key={i}
-                  style={{
-                    borderTop: "1px solid var(--borda)",
-                    background: classificada(l)
-                      ? "var(--fundo-ok)"
-                      : "transparent",
-                  }}
-                >
-                  <td>{i + 1}</td>
-                  <td>{l.data}</td>
-                  <td>{l.descricao}</td>
-                  <td>{tipoDe(l.valor, negativoCredito)}</td>
-                  <td style={{ textAlign: "right" }}>
-                    {moeda(Math.abs(l.valor))}
-                  </td>
-                  <td style={{ textAlign: "center" }}>
-                    {l.previsao !== null ? (
-                      <button
-                        title="Previsão substituída. Clique para desfazer"
-                        onClick={() => desfazerSubstituicao(i)}
-                      >
-                        ✔
-                      </button>
-                    ) : candidatasDe(l).length > 0 ? (
-                      <button
-                        title="Previsão identificada. Clique para ver"
-                        onClick={() => setDialogo(i)}
-                      >
-                        ⚠️
-                      </button>
-                    ) : null}
-                  </td>
-                  <td>
-                    <select
-                      value={l.origem}
-                      onChange={(e) =>
-                        alterarLinha(i, "origem", e.target.value)
-                      }
+          <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
+            <div style={{ overflowX: "auto" }}>
+              <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ textAlign: "left" }}>
+                    <th>#</th>
+                    <th>Data</th>
+                    <th>Descrição</th>
+                    <th>Tipo</th>
+                    <th>Valor</th>
+                    <th>Previsão</th>
+                    <th>Origem</th>
+                    <th>Responsável</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {linhas.map((l, i) => (
+                    <tr
+                      key={i}
+                      style={{
+                        borderTop: "1px solid var(--borda)",
+                        background: classificada(l)
+                          ? "var(--fundo-ok)"
+                          : "transparent",
+                      }}
                     >
-                      <option value="">Selecione...</option>
-                      {listas.origens.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.descricao}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <select
-                      value={l.responsavel}
-                      onChange={(e) =>
-                        alterarLinha(i, "responsavel", e.target.value)
-                      }
+                      <td>{i + 1}</td>
+                      <td>{l.data}</td>
+                      <td>{l.descricao}</td>
+                      <td>{tipoDe(l.valor, negativoCredito)}</td>
+                      <td style={{ textAlign: "right" }}>
+                        {moeda(Math.abs(l.valor))}
+                      </td>
+                      <td>
+                        <select
+                          value={l.previsao ?? ""}
+                          onChange={(e) => escolherPrevisao(i, e.target.value)}
+                          disabled={previsoes.length === 0}
+                        >
+                          <option value="">(nenhuma)</option>
+                          {opcoesDe(l).map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {formatarData(p.data)} · {p.descricao} ·{" "}
+                              {moeda(p.valor)}
+                            </option>
+                          ))}
+                        </select>
+                        {previsaoDe(l) &&
+                          Math.abs(Math.abs(l.valor) - previsaoDe(l).valor) >=
+                            0.005 && (
+                            <div
+                              style={{ color: "var(--alerta)", fontSize: 12 }}
+                            >
+                              Valor diferente da previsão (
+                              {moeda(previsaoDe(l).valor)})
+                            </div>
+                          )}
+                      </td>
+                      <td>
+                        <select
+                          value={l.origem}
+                          onChange={(e) =>
+                            alterarLinha(i, "origem", e.target.value)
+                          }
+                        >
+                          <option value="">Selecione...</option>
+                          {listas.origens.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.descricao}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <select
+                          value={l.responsavel}
+                          onChange={(e) =>
+                            alterarLinha(i, "responsavel", e.target.value)
+                          }
+                        >
+                          <option value="">Selecione...</option>
+                          {listas.responsaveis.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.descricao}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {previsoes.length > 0 && (
+              <aside
+                style={{
+                  minWidth: 300,
+                  maxWidth: 360,
+                  position: "sticky",
+                  top: 12,
+                  border: "1px solid var(--borda)",
+                  borderRadius: 8,
+                  padding: 12,
+                }}
+              >
+                <h3 style={{ marginTop: 0 }}>
+                  Previsões de {formatarMes(mes)}
+                </h3>
+                {previsoes.map((p) => {
+                  const indice = linhas.findIndex((l) => l.previsao === p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      style={{
+                        borderTop: "1px solid var(--borda)",
+                        padding: "6px 0",
+                        background:
+                          indice >= 0 ? "var(--fundo-ok)" : "transparent",
+                      }}
                     >
-                      <option value="">Selecione...</option>
-                      {listas.responsaveis.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.descricao}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      <div>
+                        {formatarData(p.data)} · {p.descricao}
+                      </div>
+                      <div
+                        style={{ fontSize: 13, color: "var(--texto-suave)" }}
+                      >
+                        {rotuloTipo(p.tipo)} · {moeda(p.valor)} ·{" "}
+                        {nomeDe(listas.origens, p.origem)} ·{" "}
+                        {nomeDe(listas.responsaveis, p.responsavel)}
+                      </div>
+                      <div style={{ fontSize: 13 }}>
+                        {indice >= 0
+                          ? `✔ Linha ${indice + 1}: ${linhas[indice].descricao}`
+                          : "Livre"}
+                      </div>
+                    </div>
+                  );
+                })}
+              </aside>
+            )}
+          </div>
 
           <button
             style={{ marginTop: 16 }}
@@ -615,87 +687,6 @@ export default function Importar() {
             {enviando ? "Aplicando..." : "Aplicar movimentos"}
           </button>
         </>
-      )}
-
-      {linhaDialogo && (
-        <div
-          onClick={() => setDialogo(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.6)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "var(--card)",
-              color: "var(--texto)",
-              border: "1px solid var(--borda)",
-              padding: 24,
-              borderRadius: 8,
-              maxWidth: 900,
-              maxHeight: "80vh",
-              overflow: "auto",
-            }}
-          >
-            <h3>Previsão identificada</h3>
-            <p>
-              Foi identificada uma previsão que pode ser substituída por este
-              movimento. Confira se ele é o movimento concretizado ou se é outro
-              movimento.
-            </p>
-            <p>
-              <strong>Movimento importado:</strong> {linhaDialogo.data} ·{" "}
-              {linhaDialogo.descricao} ·{" "}
-              {rotuloTipo(tipoDe(linhaDialogo.valor, negativoCredito))} ·{" "}
-              {moeda(Math.abs(linhaDialogo.valor))}
-            </p>
-
-            <table cellPadding={6} style={{ borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ textAlign: "left" }}>
-                  <th>Data</th>
-                  <th>Descrição</th>
-                  <th>Tipo</th>
-                  <th>Valor</th>
-                  <th>Origem</th>
-                  <th>Responsável</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {candidatasDe(linhaDialogo).map((p) => (
-                  <tr
-                    key={p.id}
-                    style={{ borderTop: "1px solid var(--borda)" }}
-                  >
-                    <td>{p.data}</td>
-                    <td>{p.descricao}</td>
-                    <td>{rotuloTipo(p.tipo)}</td>
-                    <td style={{ textAlign: "right" }}>{moeda(p.valor)}</td>
-                    <td>{nomeDe(listas.origens, p.origem)}</td>
-                    <td>{nomeDe(listas.responsaveis, p.responsavel)}</td>
-                    <td>
-                      <button onClick={() => substituir(dialogo, p)}>
-                        É este (substituir a previsão)
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <p>
-              <button onClick={() => setDialogo(null)}>
-                É outro movimento (fechar)
-              </button>
-            </p>
-          </div>
-        </div>
       )}
     </main>
   );

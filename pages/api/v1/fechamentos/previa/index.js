@@ -45,9 +45,9 @@ async function previa(request, response) {
     text: `
       SELECT count(*)::int AS quantidade
       FROM movimentos
-      WHERE mov_natureza = 'P' AND mov_data >= $1::date AND mov_data < $2::date
+      WHERE mov_natureza = 'P' AND mov_data < $1::date
     `,
-    values: [inicio, fim],
+    values: [fim],
   });
 
   const total = contas.rows.reduce((soma, c) => soma + c.saldo, 0);

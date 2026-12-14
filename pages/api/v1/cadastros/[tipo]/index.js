@@ -51,9 +51,9 @@ async function cadastros(request, response) {
       return response.status(201).json(result.rows[0]);
     } catch (error) {
       if (error.code === "23503") {
-        return response
-          .status(400)
-          .json({ error: "O formato de importação escolhido não existe" });
+        return response.status(400).json({
+          error: "O formato ou a categoria escolhida não existe",
+        });
       }
       console.error(error);
       return response.status(500).json({ error: "Erro ao gravar o cadastro" });

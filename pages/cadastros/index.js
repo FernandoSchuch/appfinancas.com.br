@@ -16,6 +16,7 @@ const ABAS = [
       {
         campo: "formato",
         tipo: "ref",
+        lista: "formatos",
         rotulo: "Formato de importação",
         coluna: "Formato de importação",
         padrao: null,
@@ -34,8 +35,17 @@ const ABAS = [
         coluna: "Consta nos relatórios",
         padrao: true,
       },
+      {
+        campo: "categoria",
+        tipo: "ref",
+        lista: "categorias",
+        rotulo: "Categoria",
+        coluna: "Categoria",
+        padrao: null,
+      },
     ],
   },
+  { tipo: "categorias", titulo: "Categorias", extras: [] },
   { tipo: "responsaveis", titulo: "Responsáveis", extras: [] },
 ];
 
@@ -58,9 +68,11 @@ async function chamar(url, metodo, corpo) {
   return dados;
 }
 
-// campo extra de um cadastro: caixa de marcação ou escolha de outro cadastro
-function CampoExtra({ extra, valor, aoMudar, formatos, compacto }) {
+// campo extra de um cadastro: caixa de marcação ou escolha em outra lista
+// (formatos de importação, categorias)
+function CampoExtra({ extra, valor, aoMudar, listas, compacto }) {
   if (extra.tipo === "ref") {
+    const opcoes = listas[extra.lista] ?? [];
     const seletor = (
       <select
         value={valor ?? ""}
@@ -69,9 +81,9 @@ function CampoExtra({ extra, valor, aoMudar, formatos, compacto }) {
         }
       >
         <option value="">(nenhum)</option>
-        {formatos.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.nome}
+        {opcoes.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.nome}
           </option>
         ))}
       </select>
@@ -105,6 +117,7 @@ export default function Cadastros() {
   const [tipo, setTipo] = useState("contas");
   const [itens, setItens] = useState([]);
   const [formatos, setFormatos] = useState([]);
+  const [categorias, setCategorias] = useState([]);
   const [mensagem, setMensagem] = useState(null);
   const [novoNome, setNovoNome] = useState("");
   const [novoExtras, setNovoExtras] = useState(extrasPadrao(ABAS[0]));
@@ -113,10 +126,14 @@ export default function Cadastros() {
 
   const aba = ABAS.find((a) => a.tipo === tipo);
   const url = `/api/v1/cadastros/${tipo}`;
+  const listas = { formatos, categorias };
 
   useEffect(() => {
     chamar("/api/v1/formatos", "GET")
       .then(setFormatos)
+      .catch((erro) => setMensagem({ tipo: "erro", texto: erro.message }));
+    chamar("/api/v1/cadastros/categorias", "GET")
+      .then(setCategorias)
       .catch((erro) => setMensagem({ tipo: "erro", texto: erro.message }));
   }, []);
 
@@ -155,13 +172,20 @@ export default function Cadastros() {
     }
   }
 
+  // aplica a mudança na lista da aba e, nas categorias, também na lista usada
+  // pelos seletores das origens
+  function atualizarItens(mudar) {
+    setItens(mudar);
+    if (tipo === "categorias") setCategorias(mudar);
+  }
+
   function incluir() {
     executar(async () => {
       const criado = await chamar(url, "POST", {
         nome: novoNome,
         ...novoExtras,
       });
-      setItens((atuais) => ordenar([...atuais, criado]));
+      atualizarItens((atuais) => ordenar([...atuais, criado]));
       setNovoNome("");
       setNovoExtras(extrasPadrao(aba));
     }, "Incluído com sucesso");
@@ -191,7 +215,7 @@ export default function Cadastros() {
         corpo[e.campo] = editando[e.campo];
       });
       const atualizado = await chamar(`${url}/${original.id}`, "PUT", corpo);
-      setItens((atuais) =>
+      atualizarItens((atuais) =>
         ordenar(atuais.map((i) => (i.id === original.id ? atualizado : i))),
       );
       setEditando(null);
@@ -199,17 +223,22 @@ export default function Cadastros() {
   }
 
   function excluir(item) {
-    if (!window.confirm(`Excluir "${item.nome}"?`)) return;
+    const aviso =
+      tipo === "categorias" ? "\nAs origens dela ficarão sem categoria." : "";
+    if (!window.confirm(`Excluir "${item.nome}"?${aviso}`)) return;
     executar(async () => {
       await chamar(`${url}/${item.id}`, "DELETE");
-      setItens((atuais) => atuais.filter((i) => i.id !== item.id));
+      atualizarItens((atuais) => atuais.filter((i) => i.id !== item.id));
       if (editando?.id === item.id) setEditando(null);
     }, "Excluído com sucesso");
   }
 
   const exibir = (extra, valor) => {
-    if (extra.tipo === "ref")
-      return formatos.find((f) => f.id === valor)?.nome ?? "—";
+    if (extra.tipo === "ref") {
+      return (
+        (listas[extra.lista] ?? []).find((o) => o.id === valor)?.nome ?? "—"
+      );
+    }
     return valor ? "Sim" : "Não";
   };
 
@@ -233,7 +262,11 @@ export default function Cadastros() {
       </div>
 
       {mensagem && (
-        <p style={{ color: mensagem.tipo === "ok" ? "green" : "crimson" }}>
+        <p
+          style={{
+            color: mensagem.tipo === "ok" ? "var(--ok)" : "var(--erro)",
+          }}
+        >
           {mensagem.texto}
         </p>
       )}
@@ -260,7 +293,7 @@ export default function Cadastros() {
             extra={e}
             valor={novoExtras[e.campo]}
             aoMudar={(v) => setNovoExtras({ ...novoExtras, [e.campo]: v })}
-            formatos={formatos}
+            listas={listas}
           />
         ))}
         <button onClick={incluir} disabled={ocupado || novoNome.trim() === ""}>
@@ -282,7 +315,7 @@ export default function Cadastros() {
           {itens.map((item) => {
             const emEdicao = editando?.id === item.id;
             return (
-              <tr key={item.id} style={{ borderTop: "1px solid #ccc" }}>
+              <tr key={item.id} style={{ borderTop: "1px solid var(--borda)" }}>
                 <td>
                   {emEdicao ? (
                     <input
@@ -305,7 +338,7 @@ export default function Cadastros() {
                         aoMudar={(v) =>
                           setEditando({ ...editando, [e.campo]: v })
                         }
-                        formatos={formatos}
+                        listas={listas}
                         compacto
                       />
                     ) : (

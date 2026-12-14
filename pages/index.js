@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 const TELAS = [
@@ -18,6 +19,12 @@ const TELAS = [
     descricao: "Previsões e movimentos manuais, como ajustes de saldo",
   },
   {
+    href: "/recorrentes",
+    titulo: "Lançamentos recorrentes",
+    descricao:
+      "Lista do que vira previsão todo mês, sem esquecer nem lançar duas vezes",
+  },
+  {
     href: "/relatorios",
     titulo: "Relatórios",
     descricao: "Gráficos de créditos e débitos por mês",
@@ -36,6 +43,15 @@ const TELAS = [
 ];
 
 export default function Menu() {
+  const [pendencias, setPendencias] = useState(null);
+
+  useEffect(() => {
+    fetch("/api/v1/recorrentes/pendencias", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setPendencias)
+      .catch(() => {});
+  }, []);
+
   return (
     <main style={{ padding: 24, fontFamily: "sans-serif" }}>
       <h1>App financeiro</h1>
@@ -63,6 +79,12 @@ export default function Menu() {
                 }}
               >
                 <strong>{t.titulo}</strong>
+                {t.href === "/recorrentes" && pendencias?.pendentes > 0 && (
+                  <span style={{ color: "var(--alerta)", marginLeft: 8 }}>
+                    ⚠ Faltam {pendencias.pendentes} em {pendencias.mes.slice(5)}
+                    /{pendencias.mes.slice(0, 4)}
+                  </span>
+                )}
                 <br />
                 <span style={{ fontSize: 14, color: "var(--texto-suave)" }}>
                   {t.descricao}

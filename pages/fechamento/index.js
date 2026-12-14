@@ -129,8 +129,8 @@ export default function Fechamento() {
             {dados.ultimoFechado ? (
               <>
                 Último mês encerrado:{" "}
-                <strong>{formatarMes(dados.ultimoFechado)}</strong> · Mês aberto
-                para lançamentos:{" "}
+                <strong>{formatarMes(dados.ultimoFechado)}</strong> ·
+                Lançamentos liberados a partir de{" "}
                 <strong>{formatarMes(dados.mesAberto)}</strong>
               </>
             ) : (
@@ -166,13 +166,15 @@ export default function Fechamento() {
                 </p>
               )}
               {previa.previsoesAbertas > 0 && (
-                <p style={{ color: "var(--alerta)" }}>
+                <p style={{ color: "var(--erro)" }}>
                   Há {previa.previsoesAbertas}{" "}
-                  {previa.previsoesAbertas === 1 ? "previsão" : "previsões"} em{" "}
-                  {formatarMes(previa.mes)} que ainda não{" "}
-                  {previa.previsoesAbertas === 1 ? "foi" : "foram"} concretizada
-                  {previa.previsoesAbertas === 1 ? "" : "s"}. Elas não entram no
-                  saldo e não bloqueiam o encerramento.
+                  {previa.previsoesAbertas === 1 ? "previsão" : "previsões"} em
+                  aberto até {formatarMes(previa.mes)}. Para encerrar, associe{" "}
+                  {previa.previsoesAbertas === 1
+                    ? "a previsão"
+                    : "as previsões"}{" "}
+                  a movimentos na importação ou apague em{" "}
+                  <Link href="/lancamentos">Lançamentos</Link>.
                 </p>
               )}
 
@@ -214,7 +216,9 @@ export default function Fechamento() {
               <p>
                 <button
                   onClick={encerrar}
-                  disabled={ocupado || !previa.permitido}
+                  disabled={
+                    ocupado || !previa.permitido || previa.previsoesAbertas > 0
+                  }
                 >
                   Encerrar {formatarMes(previa.mes)}
                 </button>

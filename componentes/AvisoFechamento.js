@@ -6,9 +6,9 @@ export default function AvisoFechamento({ situacao }) {
 
   return (
     <p style={{ color: "var(--texto-suave)" }}>
-      Mês aberto para lançamentos:{" "}
-      <strong>{formatarMes(situacao.mesAberto)}</strong> (último encerrado:{" "}
-      {formatarMes(situacao.ultimoFechado)}).{" "}
+      Último mês encerrado:{" "}
+      <strong>{formatarMes(situacao.ultimoFechado)}</strong>. Lançamentos a
+      partir de {formatarMes(situacao.mesAberto)} estão liberados.{" "}
       <Link href="/fechamento">Fechamento do mês</Link>
     </p>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import EvolucaoSaldo from "componentes/EvolucaoSaldo.js";
+import GastosPorGrupo from "componentes/GastosPorGrupo.js";
 import {
   Bar,
   BarChart,
@@ -244,6 +245,12 @@ export default function Relatorios() {
         </table>
       )}
       <EvolucaoSaldo meses={meses} contasSel={contasSel} />
+      <GastosPorGrupo
+        meses={meses}
+        contasSel={contasSel}
+        considerarPrevisoes={considerarPrevisoes}
+        somenteQueConstam={somenteQueConstam}
+      />
     </main>
   );
 }

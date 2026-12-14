@@ -55,6 +55,33 @@ async function fechamentos(request, response) {
 
     const { fim } = limitesDoMes(mes);
 
+    // só encerra com todas as previsões do mês (e de meses anteriores)
+    // concretizadas ou apagadas
+    const abertas = await database.query({
+      text: `
+        SELECT count(*)::int AS quantidade,
+               to_char(min(mov_data), 'YYYY-MM') AS "primeiroMes"
+        FROM movimentos
+        WHERE mov_natureza = 'P' AND mov_data < $1::date
+      `,
+      values: [fim],
+    });
+    if (abertas.rows[0].quantidade > 0) {
+      const { quantidade, primeiroMes } = abertas.rows[0];
+      const onde =
+        primeiroMes === mes
+          ? ""
+          : quantidade === 1
+            ? ` (em ${formatarMes(primeiroMes)})`
+            : ` (a mais antiga em ${formatarMes(primeiroMes)})`;
+      return response.status(409).json({
+        error:
+          quantidade === 1
+            ? `Há 1 previsão em aberto até ${formatarMes(mes)}${onde}. Associe-a a um movimento na importação ou apague-a em Lançamentos.`
+            : `Há ${quantidade} previsões em aberto até ${formatarMes(mes)}${onde}. Associe-as a movimentos na importação ou apague-as em Lançamentos.`,
+      });
+    }
+
     try {
       // um único comando: registra o encerramento e o saldo de cada conta no
       // fim do mês (créditos menos débitos de tudo que movimenta saldo até

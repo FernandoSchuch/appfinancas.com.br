@@ -67,9 +67,9 @@ async function cadastro(request, response) {
       return response.status(200).json(result.rows[0]);
     } catch (error) {
       if (error.code === "23503") {
-        return response
-          .status(400)
-          .json({ error: "O formato de importação escolhido não existe" });
+        return response.status(400).json({
+          error: "O formato ou a categoria escolhida não existe",
+        });
       }
       console.error(error);
       return response.status(500).json({ error: "Erro ao gravar o cadastro" });
@@ -77,12 +77,14 @@ async function cadastro(request, response) {
   }
 
   // DELETE
-  const vinculados = await database.query({
-    text: `SELECT 1 FROM movimentos WHERE ${config.id} = $1::numeric LIMIT 1`,
-    values: [id],
-  });
-  if (vinculados.rowCount > 0) {
-    return response.status(409).json({ error: MSG_VINCULADO });
+  if (!config.semVinculoMovimentos) {
+    const vinculados = await database.query({
+      text: `SELECT 1 FROM movimentos WHERE ${config.id} = $1::numeric LIMIT 1`,
+      values: [id],
+    });
+    if (vinculados.rowCount > 0) {
+      return response.status(409).json({ error: MSG_VINCULADO });
+    }
   }
 
   try {
