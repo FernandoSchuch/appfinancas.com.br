@@ -32,6 +32,7 @@ export default function Relatorios() {
   const [somenteQueConstam, setSomenteQueConstam] = useState(true);
   const [dados, setDados] = useState([]);
   const [erro, setErro] = useState(null);
+  const [aba, setAba] = useState("gastos");
 
   useEffect(() => {
     setMontado(true);
@@ -127,6 +128,21 @@ export default function Relatorios() {
     <main>
       <h1>Relatórios</h1>
 
+      <div className="abas">
+        <button
+          className={aba === "gastos" ? "ativa" : undefined}
+          onClick={() => setAba("gastos")}
+        >
+          Créditos, débitos e gastos
+        </button>
+        <button
+          className={aba === "saldo" ? "ativa" : undefined}
+          onClick={() => setAba("saldo")}
+        >
+          Evolução do saldo
+        </button>
+      </div>
+
       <div className="filtros">
         <label>
           Meses:{" "}
@@ -142,23 +158,27 @@ export default function Relatorios() {
           </select>
         </label>
 
-        <label>
-          <input
-            type="checkbox"
-            checked={considerarPrevisoes}
-            onChange={(e) => setConsiderarPrevisoes(e.target.checked)}
-          />{" "}
-          Considerar previsões
-        </label>
+        {aba === "gastos" && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={considerarPrevisoes}
+                onChange={(e) => setConsiderarPrevisoes(e.target.checked)}
+              />{" "}
+              Considerar previsões
+            </label>
 
-        <label>
-          <input
-            type="checkbox"
-            checked={somenteQueConstam}
-            onChange={(e) => setSomenteQueConstam(e.target.checked)}
-          />{" "}
-          Somente origens que constam nos relatórios
-        </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={somenteQueConstam}
+                onChange={(e) => setSomenteQueConstam(e.target.checked)}
+              />{" "}
+              Somente origens que constam nos relatórios
+            </label>
+          </>
+        )}
       </div>
 
       <div className="filtros">
@@ -177,71 +197,78 @@ export default function Relatorios() {
 
       {erro && <p className="msg erro">{erro}</p>}
 
-      <h2>Créditos x débitos por mês</h2>
-
-      {montado && serie.length > 0 && (
-        <div className="card" style={{ width: "100%", height: 340 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={serie}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="rotulo" />
-              <YAxis tickFormatter={(v) => v.toLocaleString("pt-BR")} />
-              <Tooltip formatter={(v) => moeda(v)} />
-              <Legend />
-              <Bar dataKey="creditos" name="Créditos" fill="#2e7d32" />
-              <Bar dataKey="debitos" name="Débitos" fill="#c62828" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
       {contasSel.length === 0 && <p>Selecione pelo menos uma conta.</p>}
 
-      {serie.length > 0 && (
-        <table style={{ marginTop: 16 }}>
-          <thead>
-            <tr>
-              <th>Mês</th>
-              <th>Créditos</th>
-              <th>Débitos</th>
-              <th>Resultado</th>
-              <th>Situação</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...serie].reverse().map((s) => {
-              const sit = situacao(s.resultado);
-              return (
-                <tr key={s.mes}>
-                  <td>{s.rotulo}</td>
-                  <td style={{ textAlign: "right" }}>{moeda(s.creditos)}</td>
-                  <td style={{ textAlign: "right" }}>{moeda(s.debitos)}</td>
-                  <td
-                    style={{
-                      textAlign: "right",
-                      background: sit.fundo,
-                      color: sit.cor,
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {moeda(s.resultado)}
-                  </td>
-                  <td style={{ background: sit.fundo, color: sit.cor }}>
-                    {sit.texto}
-                  </td>
+      {aba === "saldo" && <EvolucaoSaldo meses={meses} contasSel={contasSel} />}
+
+      {aba === "gastos" && (
+        <>
+          <h2>Créditos x débitos por mês</h2>
+
+          {montado && serie.length > 0 && (
+            <div className="card" style={{ width: "100%", height: 340 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={serie}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="rotulo" />
+                  <YAxis tickFormatter={(v) => v.toLocaleString("pt-BR")} />
+                  <Tooltip formatter={(v) => moeda(v)} />
+                  <Legend />
+                  <Bar dataKey="creditos" name="Créditos" fill="#2e7d32" />
+                  <Bar dataKey="debitos" name="Débitos" fill="#c62828" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {serie.length > 0 && (
+            <table style={{ marginTop: 16 }}>
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th>Créditos</th>
+                  <th>Débitos</th>
+                  <th>Resultado</th>
+                  <th>Situação</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {[...serie].reverse().map((s) => {
+                  const sit = situacao(s.resultado);
+                  return (
+                    <tr key={s.mes}>
+                      <td>{s.rotulo}</td>
+                      <td style={{ textAlign: "right" }}>
+                        {moeda(s.creditos)}
+                      </td>
+                      <td style={{ textAlign: "right" }}>{moeda(s.debitos)}</td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          background: sit.fundo,
+                          color: sit.cor,
+                          fontWeight: "bold",
+                        }}
+                      >
+                        {moeda(s.resultado)}
+                      </td>
+                      <td style={{ background: sit.fundo, color: sit.cor }}>
+                        {sit.texto}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <GastosPorGrupo
+            meses={meses}
+            contasSel={contasSel}
+            considerarPrevisoes={considerarPrevisoes}
+            somenteQueConstam={somenteQueConstam}
+          />
+        </>
       )}
-      <EvolucaoSaldo meses={meses} contasSel={contasSel} />
-      <GastosPorGrupo
-        meses={meses}
-        contasSel={contasSel}
-        considerarPrevisoes={considerarPrevisoes}
-        somenteQueConstam={somenteQueConstam}
-      />
     </main>
   );
 }

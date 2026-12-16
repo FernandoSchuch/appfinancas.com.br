@@ -6,6 +6,7 @@ const LINKS = [
   { href: "/importar", rotulo: "Importar" },
   { href: "/lancamentos", rotulo: "Lançamentos" },
   { href: "/recorrentes", rotulo: "Recorrentes" },
+  { href: "/saldos", rotulo: "Saldos" },
   { href: "/fechamento", rotulo: "Fechamento" },
   { href: "/relatorios", rotulo: "Relatórios" },
   { href: "/cadastros", rotulo: "Cadastros" },

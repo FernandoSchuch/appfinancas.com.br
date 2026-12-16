@@ -24,6 +24,12 @@ const TELAS = [
       "Lista do que vira previsão todo mês, sem esquecer nem lançar duas vezes",
   },
   {
+    href: "/saldos",
+    icone: "💰",
+    titulo: "Saldos",
+    descricao: "Saldo atual de cada conta e saldo previsto com as previsões",
+  },
+  {
     href: "/fechamento",
     icone: "✅",
     titulo: "Fechamento do mês",
