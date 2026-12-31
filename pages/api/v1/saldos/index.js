@@ -37,6 +37,7 @@ async function saldos(request, response) {
           AND mov_data < (to_date($1 || '-01', 'YYYY-MM-DD') + interval '1 month')
         GROUP BY con_conta
       ) p ON p.con_conta = c.con_conta
+      WHERE c.con_exibe_saldo = 'S'
       ORDER BY c.con_descricao
     `,
     values: [ate],
@@ -89,6 +90,7 @@ async function projecao(request, response) {
       FROM contas_bancarias c
       LEFT JOIN saldos_conta_bancaria b ON b.con_conta = c.con_conta
       WHERE c.con_conta = ANY($1::numeric[])
+        AND c.con_exibe_saldo = 'S'
       ORDER BY c.con_descricao
     `,
     values: [contas],
@@ -102,6 +104,9 @@ async function projecao(request, response) {
       FROM movimentos
       WHERE mov_natureza = 'P'
         AND con_conta = ANY($1::numeric[])
+        AND con_conta IN (
+          SELECT con_conta FROM contas_bancarias WHERE con_exibe_saldo = 'S'
+        )
       GROUP BY 1, 2
     `,
     values: [contas, de],

@@ -20,6 +20,13 @@ const ABAS = [
         coluna: "Formato de importação",
         padrao: null,
       },
+      {
+        campo: "exibeSaldo",
+        tipo: "boolean",
+        rotulo: "Mostrar nos saldos (desmarque para cartão de crédito)",
+        coluna: "Mostrar nos saldos",
+        padrao: true,
+      },
     ],
   },
   {

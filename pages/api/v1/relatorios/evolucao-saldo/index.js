@@ -43,6 +43,7 @@ async function evolucaoSaldo(request, response) {
       FROM fechamentos_saldos s
       JOIN contas_bancarias c ON c.con_conta = s.con_conta
       WHERE s.con_conta = ANY($1::numeric[])
+        AND c.con_exibe_saldo = 'S'
         AND s.fec_mes = ANY($2::char(7)[])
       ORDER BY s.fec_mes, c.con_descricao
     `,
@@ -57,6 +58,7 @@ async function evolucaoSaldo(request, response) {
       FROM contas_bancarias c
       LEFT JOIN saldos_conta_bancaria b ON b.con_conta = c.con_conta
       WHERE c.con_conta = ANY($1::numeric[])
+        AND c.con_exibe_saldo = 'S'
       ORDER BY c.con_descricao
     `,
     values: [contas],

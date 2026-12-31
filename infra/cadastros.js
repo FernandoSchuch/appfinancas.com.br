@@ -16,6 +16,12 @@ export const CADASTROS = {
         tipo: "ref",
         erro: "Formato de importação inválido",
       },
+      {
+        coluna: "con_exibe_saldo",
+        campo: "exibeSaldo",
+        tipo: "sn",
+        erro: "Informe se a conta aparece nos saldos",
+      },
     ],
   },
   origens: {
